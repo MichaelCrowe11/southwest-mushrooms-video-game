@@ -1,0 +1,49 @@
+workflows:
+  spore-run-simulator:
+    name: Spore Run simulator and screenshots
+    instance_type: mac_mini_m2
+    max_build_duration: 35
+    environment:
+      xcode: latest
+      node: "22"
+    scripts:
+      - name: Test all routes and generate Xcode project
+        script: bash ci/generate.sh
+      - name: Run UI tests on an iPhone simulator
+        script: bash ci/simulator.sh
+    artifacts:
+      - build/screens/*.png
+      - build/SporeRun.xcresult
+      - build/test.log
+  spore-run-testflight:
+    name: Spore Run signed TestFlight build
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    integrations:
+      app_store_connect: crowe_app_store_connect
+    environment:
+      xcode: latest
+      node: "22"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.crowelogic.sporerun
+    scripts:
+      - name: Test all routes and generate Xcode project
+        script: bash ci/generate.sh
+      - name: Apply provisioning and build IPA
+        script: |
+          set -euo pipefail
+          xcode-project use-profiles
+          xcode-project build-ipa --project SporeRun.xcodeproj --scheme SporeRun
+          unzip -Z1 build/ios/ipa/*.ipa > build/files.txt
+          grep -E '^Payload/[^/]+.app/dist/index.html$' build/files.txt
+          grep -E '^Payload/[^/]+.app/dist/boss.webp$' build/files.txt
+          grep -E '^Payload/[^/]+.app/PrivacyInfo.xcprivacy$' build/files.txt
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false

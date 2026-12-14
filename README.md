@@ -1,61 +1,18 @@
-# southwest-mushrooms-video-game
+# Southwest Mushrooms • Spore Run
 
-A small browser game, Southwest Mushrooms: Desert Harvest, where you move Mushroom Mike across a desert canvas and harvest mushrooms before a timer runs out.
+Play at [Southwest Mushrooms](https://southwestmushrooms.com/pages/spore-run). This branch contains the standalone Spore Run game and iPhone project. The earlier game remains on main. Do not merge this branch over it.
 
-## Status
+## Local development
 
-experimental
+Run `node test/play.cjs` from the repository root. For a browser preview run `python3 -m http.server 8000 --directory dist`. The two font licenses are in dist.
 
-Built in one sitting on 2026-02-11 and 2026-02-12 (5 commits, per `git log`; the last is "Sync Mushroom Mike sprite from storefront", 2026-02-11 23:44 -0700). `progress.md` records it as a prototype with open TODO items. No work since.
+On a Mac with Xcode 26 or newer, Homebrew and Node, run `bash ci/generate.sh` then open SporeRun.xcodeproj. Select the SporeRun scheme and an iPhone simulator. The XcodeGen spec in project.yml is the source of truth. To run the UI suite use `bash ci/simulator.sh` in a clean checkout.
 
-## Install and first run
+The app bundles dist as a folder resource. WKWebView loads only the local game and privacy page. Selected video and email links open externally. The Swift bridge handles impacts and pausing. Scores and cosmetic unlocks stay local. The browser and app have independent saves.
 
-No build step. Serve the folder and open it in a browser. Run on 2026-09-10:
+## Release
 
-```
-python3 -m http.server 8931 --bind 127.0.0.1
-curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8931/index.html
-# 200 485
-curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8931/game.js
-# 200 27617
-curl -s http://127.0.0.1:8931/index.html | grep -o '<title>[^<]*</title>'
-# <title>Southwest Mushrooms: Desert Harvest</title>
-```
-
-Then open `http://127.0.0.1:8931/` in a browser. Controls, from `game.js`: arrow keys or WASD to move, E or B to harvest, Shift to sprint, Enter or Space to start and restart, F for fullscreen, Escape to leave fullscreen. Touch controls are wired for phones.
-
-The only npm dependency is Playwright, used by the test client, not by the game:
-
-```
-npm ci --ignore-scripts
-# added 3 packages in 1s
-```
-
-## What runs today
-
-- `index.html`, `styles.css`, `game.js` (922 lines): the whole game. One 960 x 540 canvas, a `requestAnimationFrame` loop, start, play, win and lose screens, a 135 second timer, a harvest goal of 6, stamina and sprint, hazards, and a combo bonus. No external assets are loaded; everything is drawn in code.
-- `web_game_playwright_client.js` (356 lines): drives the game headlessly, feeds it button presses from a JSON file, and saves screenshots plus a text dump of game state. The game exposes `window.render_game_to_text` and `window.advanceTime(ms)` for it.
-- `action_payloads.json`, `actions_move_only.json`, `actions_win.json`, `actions_win_restart.json`: scripted button sequences for that client.
-- `progress.md`: the build log.
-
-Playwright 1.58.2 (pinned in `package-lock.json`) needs its own headless Chromium build, fetched once with `npx playwright install chromium-headless-shell`, before the client will launch. On 2026-09-10 the client was started but the browser download was not completed, so the headless run is unverified today. The static serve above was verified.
-
-## Roadmap
-
-From the TODO list in `progress.md`, still open:
-
-- Run the Playwright client and check screenshots and text output on each change.
-- Verify every core interaction chain and fix defects found.
-- Tune balance and visuals after a full test pass.
-
-## Limits
-
-- A game. The mushrooms in it are drawings. Nothing here identifies real fungi or says what is safe to pick or eat.
-- Not tied to any store, account or product. The "storefront" in the last commit message refers to where the sprite art came from, not to a live shop.
-- Southwest Mushrooms was a mushroom farm in Phoenix. The farm closed in February 2025. The name is used here as a theme.
-
-## License and contact
-
-No license file. `package.json` says ISC but no LICENSE file is present.
-
-Contact: michael@crowelogic.com
+1. Select the spore-run branch in Codemagic. Run the simulator workflow first. Review the screenshot attachments and test on a physical iPhone for audio, haptics, rotation, interruptions, offline startup and saved progress after relaunch.
+2. Check availability of com.crowelogic.sporerun in the correct Apple Developer team. Register it and create the App Store Connect app record. If the identifier changes, update project.yml and codemagic.yaml together.
+3. In the Codemagic team, verify the integration alias crowe_app_store_connect, matching iOS distribution certificate and App Store provisioning profile. Keep all signing material in secure team storage. Restrict signed builds to trusted commits on this branch.
+4. Manually start the signed TestFlight workflow. No push triggers are configured. Inspect the TestFlight build on a device and review the listing in APP_STORE.md before any submission to App Review. Confirm the build number is higher than previous uploads.
