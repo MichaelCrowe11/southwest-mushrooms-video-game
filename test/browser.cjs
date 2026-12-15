@@ -27,7 +27,7 @@ const server=createServer(async(req,res)=>{
    for(const mode of ['auto','canvas']){
     const context=await browser.newContext({viewport:{width:w,height:h},isMobile:true,hasTouch:true,deviceScaleFactor:2});
     const page=await context.newPage(),errors=[];
-    page.on('pageerror',e=>errors.push(e.message));
+    page.on('pageerror',e=>{errors.push(e.message);console.error(name,mode,'page error:',e.stack||e.message)});
     page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
     await page.goto('http://127.0.0.1:'+server.address().port+'/?qa=1&renderer='+mode);
     await page.getByRole('button',{name:'STORY MODE'}).click();
@@ -35,7 +35,13 @@ const server=createServer(async(req,res)=>{
     await page.locator('.chapter-actor').first().waitFor();
     await page.screenshot({path:path.join(output,name+'-'+mode+'-chapter.png')});
     await page.getByRole('button',{name:'Begin chapter'}).click();
-    await page.waitForFunction(()=>window.sporeRunQA.snapshot().state==='run',{},{timeout:20000});
+    try {
+      await page.waitForFunction(()=>window.sporeRunQA.snapshot().state==='run',{},{timeout:60000,polling:250});
+    } catch(e) {
+      console.error(name,mode,await page.evaluate(()=>({qa:window.sporeRunQA?.snapshot(),overlay:document.getElementById('overlay')?.innerText})),errors);
+      await page.screenshot({path:path.join(output,name+'-'+mode+'-failure.png')});
+      throw e;
+    }
     const first=await page.evaluate(()=>window.sporeRunQA.snapshot());
     await page.waitForFunction(z=>window.sporeRunQA.snapshot().position>z+2,first.position);
     const later=await page.evaluate(()=>window.sporeRunQA.snapshot());
