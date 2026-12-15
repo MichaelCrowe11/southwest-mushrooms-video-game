@@ -1,0 +1,48 @@
+name: Spore Run QA
+on:
+  push:
+    branches: [spore-run-engine]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: spore-run-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check dist/game.js && node --check dist/terrain-gpu.js && node test/play.cjs
+      - run: npm install --no-save --no-package-lock playwright@1.52.0
+      - run: npx playwright install --with-deps chromium
+      - run: node test/browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-qa
+          path: build/browser/
+          if-no-files-found: warn
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: bash ci/generate.sh
+      - run: bash ci/simulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator-qa
+          path: |
+            build/screens/
+            build/SporeRun.xcresult/
+            build/test.log
+          if-no-files-found: warn
