@@ -16,3 +16,6 @@ The app bundles dist as a folder resource. WKWebView loads only the local game a
 2. Check availability of com.crowelogic.sporerun in the correct Apple Developer team. Register it and create the App Store Connect app record. If the identifier changes, update project.yml and codemagic.yaml together.
 3. In the Codemagic team, verify the integration alias crowe_app_store_connect, matching iOS distribution certificate and App Store provisioning profile. Keep all signing material in secure team storage. Restrict signed builds to trusted commits on this branch.
 4. Manually start the signed TestFlight workflow. No push triggers are configured. Inspect the TestFlight build on a device and review the listing in APP_STORE.md before any submission to App Review. Confirm the build number is higher than previous uploads.
+
+## Engine development candidate
+This branch adds standalone branding and a five-chapter narrative campaign with local checkpoints. Arcade mode and existing artwork remain. Cinematics and full 3D rendering are not included. Run simulator and physical-device validation before any public deployment. See APP_STORE.md and ENGINE_DEVELOPMENT.md.

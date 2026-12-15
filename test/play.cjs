@@ -27,6 +27,14 @@ async function test(){
  assert.equal(G.hp,0);assert.equal(state,'over');
  await start(0);assert.equal(G.score,0);assert.equal(G.hp,3);
  console.log('Loss and retry OK');
+ campaignActive=true;memory.campaign={chapter:0,total:0};
+ assert.equal(storyCheckpoint({i:1,base:0,score:500},true),false);
+ assert.equal(storyCheckpoint({i:0,base:0,score:500},false),false);
+ assert.equal(storyCheckpoint({i:0,base:0,score:500},true),true);
+ assert.equal(memory.campaign.chapter,1);assert.equal(memory.campaign.total,500);
+ assert.equal(storyCheckpoint({i:0,base:0,score:500},true),false);
+ campaignActive=false;
+ console.log('Story checkpoint and duplicate protection OK');
  G.age=2;steer(0);update(.17);assert.ok(G.jump>0);G.jump=0;syncTouch();assert.equal(touchControls.hidden,false);
  const move=(d,type='pointerdown',detail=0)=>{
   controlMove({type,detail,button:0,preventDefault(){},target:{closest(){return {dataset:{move:d}}}}});

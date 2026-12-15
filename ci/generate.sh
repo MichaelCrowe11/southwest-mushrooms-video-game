@@ -1,4 +1,6 @@
 set -euo pipefail
+node --check dist/game.js
+node --check dist/terrain-gpu.js
 node test/play.cjs
 command -v xcodegen >/dev/null || brew install xcodegen
 if [[ -n "${PROJECT_BUILD_NUMBER:-}" ]]; then

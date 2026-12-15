@@ -1,6 +1,25 @@
 import XCTest
 
 final class SporeRunUITests: XCTestCase {
+    func testStoryEntry() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let story = app.buttons["STORY MODE"].firstMatch
+        XCTAssertTrue(story.waitForExistence(timeout: 20))
+        story.tap()
+        let begin = app.buttons["Begin story"].firstMatch
+        let resume = app.buttons["Continue story"].firstMatch
+        let replay = app.buttons["Replay story"].firstMatch
+        if begin.waitForExistence(timeout: 3) { begin.tap() }
+        else if resume.exists { resume.tap() }
+        else { XCTAssertTrue(replay.exists); replay.tap() }
+        let chapter = app.buttons["Begin chapter"].firstMatch
+        XCTAssertTrue(chapter.waitForExistence(timeout: 10))
+        chapter.tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
+    }
+
     func testFarmAndGorge() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait

@@ -1,27 +1,33 @@
-# App Store Connect draft
+# Spore Run — App Store Connect metadata draft
 
-| Field | Suggested value |
+| Field | Proposed value |
 | --- | --- |
-| Name | Spore Run by SWM |
-| Subtitle | Southwest Mushrooms arcade |
+| Name | Spore Run (subject to App Store name availability) |
+| Subtitle | A tiny hero. A living world. |
 | SKU | SWM-SPORE-RUN-IOS-001 |
-| Category | Games / Casual, Action |
-| Keywords | mushroom,runner,shiitake,farm,desert,arizona,jump,arcade,harvest,courier,spores,offline |
+| Category | Games / Action, Casual |
+| Keywords | mushroom,runner,arcade,adventure,spore,desert,jump,offline,quest,forest,hero |
+| Price | Proposed free, no purchases or advertising |
 | Marketing | https://southwestmushrooms.com/pages/spore-run |
-| Support and privacy | https://swm-spore-run-phx.candid-kid-3015.chatgpt.site/privacy.html |
+| Support and privacy | https://swm-spore-run-phx.candid-kid-3015.chatgpt.site/privacy.html (verify or replace with a permanent public URL matching the binary) |
 
 ## Description
 
-The sun is rising over the Sonoran Desert and a little shiitake has orders to deliver. Swipe through three lanes, double jump over crates and chase golden spores across five routes inspired by Southwest Mushrooms.
+A tiny hero. A living world. When a storm steals the desert's light, the last golden spore begins an extraordinary journey.
 
-Start with blue oysters at sunrise. Race through the grow room, dodge obstacles at Moonlight Market and hunt for golden oysters in Glow Caverns. In Dust Devil Gorge, gather storm gems to take on the boss.
+Race across five colorful worlds as Shiitake, master double jumps, gather luminous mushrooms and unleash Spore Rush. Discover the hidden nursery, explore Moonlight Market and Glow Caverns, and face the Dust Devil in the finale.
 
-Chain matches for up to five times the points. Collect ten golden spores to trigger Spore Rush and smash through crates. Earn all 15 stars and unlock Luna and the Sun King. Play offline and keep your records on your iPhone.
+- Five-chapter story mode with local checkpoints.
+- Arcade mode and replayable routes.
+- Three original fungal characters and unlockable outfits.
+- Collectible spores, combos, stars, haptic feedback and offline gameplay.
 
-## Reviewer notes
+No account required. No ads or in-app purchases in this build.
 
-No login or purchases are required. Tap Play or choose any route on World map. Select route five and Face boss to play the finale immediately. The book button opens instructions, support and the privacy policy. Optional YouTube links open outside the game. The bundled game runs offline. Test haptics on a physical iPhone.
+## Review notes
 
-## Before submission
+Tap Arcade or Story Mode. Story progress saves after each successful chapter. For immediate boss access, select World map, Dust Devil Gorge, Face boss. In Help, Privacy & support opens the bundled policy. The game is bundled locally and playable offline.
 
-Review actual gameplay screenshots from the simulator build. Verify the seller, branding rights, name availability, price, territories, age rating including fantasy action, export compliance, accessibility and privacy answers against the signed binary. Add the review contact privately in App Store Connect.
+## Submission gates
+
+Do not claim photorealistic cinematics, full 3D characters, or a console-quality engine in this version. Obtain screenshots from the tested binary. Verify name, seller, logo rights, actual privacy data collection, age rating, export compliance, pricing and territories. Supply review contact and public support/privacy URLs. Run simulator and real-device checks before submitting. App Review approval is not guaranteed.

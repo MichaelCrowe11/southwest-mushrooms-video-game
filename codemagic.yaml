@@ -37,7 +37,28 @@ workflows:
           xcode-project build-ipa --project SporeRun.xcodeproj --scheme SporeRun
           unzip -Z1 build/ios/ipa/*.ipa > build/files.txt
           grep -E '^Payload/[^/]+.app/dist/index.html$' build/files.txt
-          grep -E '^Payload/[^/]+.app/dist/boss.webp$' build/files.txt
+          grep -E '^Payload/[^/]+.app/dist/boss.webp
+          grep -E '^Payload/[^/]+.app/PrivacyInfo.xcprivacy$' build/files.txt
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
+ build/files.txt
+          grep -E '^Payload/[^/]+.app/dist/terrain-gpu.js
+          grep -E '^Payload/[^/]+.app/PrivacyInfo.xcprivacy$' build/files.txt
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
+ build/files.txt
           grep -E '^Payload/[^/]+.app/PrivacyInfo.xcprivacy$' build/files.txt
     artifacts:
       - build/ios/ipa/*.ipa

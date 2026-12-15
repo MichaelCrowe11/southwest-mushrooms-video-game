@@ -14,7 +14,7 @@ const button=(act,label,cls='gold')=>'<button class="'+cls+'" data-a="'+act+'">'
 const badge=i=>'<img alt="'+sp[i]+'" src="'+targetFile(i)+'">';
 let memory={stars:[0,0,0,0,0],skin:0,scores:[0,0,0],won:[false,false,false],best:0,mute:false};
 try{Object.assign(memory,JSON.parse(localStorage.getItem('swm-run-1')))}catch{}
-for(let i=0;i<5;i++){memory.scores[i]??=0;memory.won[i]??=false;if(memory.won[i])memory.stars[i]=Math.max(memory.stars[i],1)}
+for(let i=0;i<5;i++){memory.stars[i]??=0;memory.scores[i]??=0;memory.won[i]??=false;if(memory.won[i])memory.stars[i]=Math.max(memory.stars[i],1)}
 const starCount=()=>memory.stars.reduce((n,v)=>n+v,0);
 function stars(n){return '<div class="stars" aria-label="'+n+' of 3 stars">'+[1,2,3].map(i=>svg('star',i>n?'dim':'')).join('')+'</div>'}
 function save(){try{localStorage.setItem('swm-run-1',JSON.stringify(memory))}catch{}}
@@ -76,6 +76,38 @@ document.addEventListener('fullscreenchange',()=>{$('expand').innerHTML=svg(docu
 const full=!!document.fullscreenEnabled;
 $('expand').hidden=!full;
 let state='home',G,origin,focusReturn;
+const chapters=[
+ ['The last golden spore','When a dust storm steals the light from the desert, Shiitake sets out to carry the last living spores across the valley.','Gather blue oysters to restore the first grove.'],
+ ['The hidden nursery','Luna follows a faint pulse beneath the nursery floor. The missing light is traveling through a vast underground network.','Collect Lion’s Mane and awaken the network.'],
+ ['The moonlight signal','The market has fallen silent. Luna and Shiitake find a trail of luminous spores pointing toward the mountains.','Follow the pink oysters through the night.'],
+ ['Heart of the mycelium','The Sun King guards a cavern where the network remembers every living grove. Its light is fading.','Recover the golden oysters to rekindle the heart.'],
+ ['Eye of the storm','The Dust Devil stands between the travelers and the sky. Only the light they gathered together can break the storm.','Gather storm gems and face the Dust Devil.']
+];
+memory.campaign=memory.campaign&&Number.isInteger(memory.campaign.chapter)&&memory.campaign.chapter>=0&&memory.campaign.chapter<=5?memory.campaign:{chapter:0,total:0};
+memory.campaign.total=Number.isFinite(memory.campaign.total)&&memory.campaign.total>=0?memory.campaign.total:0;
+let campaignActive=false;
+function storyMenu(){
+ home();
+ const c=memory.campaign;
+ panel('Story mode','<p>Five chapters. One living world.</p><p class="foot">'+(c.chapter===5?'The network is restored. Replay the adventure.':'Chapter '+(c.chapter+1)+' of 5 · '+chapters[c.chapter][0])+'</p>'+
+ button(c.chapter===5?'storynew':'storycontinue',c.chapter===5?'Replay story':c.chapter===0?'Begin story':'Continue story')+
+ (c.chapter>0&&c.chapter<5?button('storyreset','New story','plain'):'')+button('home','Back','plain'),'THE MYCELIUM CHRONICLES');
+}
+function storyChapter(){
+ home();campaignActive=true;
+ const c=memory.campaign,i=c.chapter;
+ if(i>=5)return storyEnding();
+ const [name,description,objective]=chapters[i];
+ panel(name,'<p>'+description+'</p><p class="foot">'+objective+'</p>'+button('storylaunch','Begin chapter')+button('story','Save & exit','plain'),'CHAPTER '+(i+1)+' / 5');
+}
+function storyEnding(){
+ panel('The world lives again','<p>The last golden spore takes root. Shiitake, Luna and the Sun King watch the desert bloom. The network is whole again.</p><p>'+fmt(memory.campaign.total)+' campaign points</p>'+button('storynew','Replay story')+button('home','Title screen','plain'),'STORY COMPLETE');
+}
+function storyCheckpoint(g,win){
+ if(!campaignActive||!win||g.i!==memory.campaign.chapter)return false;
+ memory.campaign={chapter:g.i+1,total:g.base+g.score};save();
+ return true;
+}
 function panel(title,body,tag='',canClose=false){
  const box=$('box');if($('overlay').hidden)focusReturn=document.activeElement;
  $('overlay').hidden=false;syncTouch();box.innerHTML=(canClose?'<button class="close" data-a="close" aria-label="Close">'+svg('x')+'</button>':'')+(tag?'<div class="tag">'+tag+'</div>':'')+'<h2 id="heading">'+title+'</h2>'+body;
@@ -83,7 +115,7 @@ function panel(title,body,tag='',canClose=false){
 }
 function hidePanel(){$('overlay').hidden=true;$('box').innerHTML='';syncTouch()}
 function home(){
- hidePanel();$('atlas').hidden=true;state='home';$('home').hidden=false;$('hud').hidden=canvas.hidden=$('pause').hidden=true;$('expand').hidden=!full;G=null;syncTouch()
+ campaignActive=false;hidePanel();$('atlas').hidden=true;state='home';$('home').hidden=false;$('hud').hidden=canvas.hidden=$('pause').hidden=true;$('expand').hidden=!full;G=null;syncTouch()
 }
 let selection=0;
 const positions=[[15,67],[31,40],[51,67],[67,35],[88,53]];
@@ -104,7 +136,7 @@ window.addEventListener('resize',()=>{if(state==='map'&&$('overlay').hidden)worl
 function pause(){
  if(state!=='run'&&state!=='start')return;
  tap=null;origin=state;state='pause';
- panel('Paused','<p>'+sp[G.i]+' &nbsp; '+G.harvest+' / '+G.goal+'</p>'+button('resume','Resume')+button('retry','Restart route','plain')+button('home','Title screen','plain'),names[G.i])
+ panel('Paused','<p>'+sp[G.i]+' &nbsp; '+G.harvest+' / '+G.goal+'</p>'+button('resume','Resume')+button('retry','Restart route','plain')+button(campaignActive?'story':'home',campaignActive?'Save & exit':'Title screen','plain'),names[G.i])
 }
 function action(a){
  enableAudio();if(a!=='sound')tone(440,.115,'triangle',.19,0,675);
@@ -115,17 +147,23 @@ function action(a){
   memory.skin=n;save();chime([533,799,1056]);closet();return
  }
  switch(a){
+ case 'story':storyMenu();break;
+ case 'storycontinue':storyChapter();break;
+ case 'storyreset':panel('Restart story?','<p>Your arcade records and outfits will be kept. Only the story checkpoint is reset.</p>'+button('storynew','Restart story')+button('story','Cancel','plain'));break;
+ case 'storynew':memory.campaign={chapter:0,total:0};save();storyChapter();break;
+ case 'storylaunch':if(campaignActive&&memory.campaign.chapter<5)start(memory.campaign.chapter,memory.campaign.total);break;
+ case 'storynext':storyChapter();break;
  case 'atlas':worldMap();break;
- case 'launch':start(selection);break;
+ case 'launch':campaignActive=false;start(selection);break;
  case 'closet':closet();break;
  case 'sound':memory.mute=!memory.mute;save();enableAudio();soundUI();tone(685);break;
  case 'expand':(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});break;
  case 'help':
-  panel('How to play','<div class="row">'+badge(0)+'<div>Collect the glowing target. Chain matches for up to 5× points. In the gorge, gems strike the boss.</div></div><div class="row"><img alt="" src="3.webp"><div>Jump crates and fireballs. Jump again in midair for extra height. Winged hearts heal you.</div></div><div class="row">'+svg('orb')+'<div>10 golden spores trigger Spore Rush. Smash crates and pull in every pickup for 5 seconds.</div></div><p>'+(touch()?'Use the arrow buttons and Jump, or swipe to steer and tap the trail to jump.':'Use ← and → or A and D to steer.<br>Space or ↑ jumps. Esc pauses.')+'</p>'+button('play','Play')+'<p class="foot">Inspired by <a href="https://www.youtube.com/@SouthwestMushrooms" target="_blank" rel="noopener">Southwest Mushrooms on YouTube</a><br><a href="privacy.html">Privacy &amp; support</a></p>','',true);break;
+  panel('How to play','<div class="row">'+badge(0)+'<div>Collect the glowing target. Chain matches for up to 5× points. In the gorge, gems strike the boss.</div></div><div class="row"><img alt="" src="3.webp"><div>Jump crates and fireballs. Jump again in midair for extra height. Winged hearts heal you.</div></div><div class="row">'+svg('orb')+'<div>10 golden spores trigger Spore Rush. Smash crates and pull in every pickup for 5 seconds.</div></div><p>'+(touch()?'Use the arrow buttons and Jump, or swipe to steer and tap the trail to jump.':'Use ← and → or A and D to steer.<br>Space or ↑ jumps. Esc pauses.')+'</p>'+button('play','Play')+'<p class="foot"><a href="privacy.html">Privacy &amp; support</a></p>','',true);break;
  case 'records':
-  panel('Records',names.map((n,i)=>'<div class="row">'+badge(i)+'<div>'+n+stars(memory.stars[i])+'<span class="foot">'+(memory.won[i]?film(i):'Open')+'</span></div><strong>'+fmt(memory.scores[i])+'</strong></div>').join('')+'<p>Best total &nbsp; '+fmt(memory.best)+'</p>'+button('close','Back'),' ',true);break;
+  panel('Records',names.map((n,i)=>'<div class="row">'+badge(i)+'<div>'+n+stars(memory.stars[i])+'<span class="foot">'+(memory.won[i]?'Complete':'Open')+'</span></div><strong>'+fmt(memory.scores[i])+'</strong></div>').join('')+'<p>Best total &nbsp; '+fmt(memory.best)+'</p>'+button('close','Back'),' ',true);break;
  case 'close':hidePanel();focusReturn?.focus();break;
- case 'play':start(memory.won.every(Boolean)?0:memory.won.indexOf(false));break;
+ case 'play':campaignActive=false;start(memory.won.every(Boolean)?0:memory.won.indexOf(false));break;
  case 'pause':pause();break;
  case 'resume':hidePanel();state=origin;syncTouch();last=performance.now();schedule();break;
  case 'retry':start(G.i,G.base);break;
@@ -166,7 +204,7 @@ function makeCourse(i){
 async function start(i,base=0){
  if(state==='load')return;state='load';hidePanel();
  panel('Getting ready','<p>Loading the trail…</p>');
- try{await loadRoute(i)}catch{state='error';panel('Trail unavailable','<p>Some game art could not load.</p>'+button('launch','Try again')+button('home','Title screen','plain'));selection=i;return}
+ try{await loadRoute(i)}catch{state='error';panel('Trail unavailable','<p>Some game art could not load.</p>'+button(campaignActive?'storylaunch':'launch','Try again')+button('home','Title screen','plain'));selection=i;return}
  hidePanel();tap=null;
  let list=makeCourse(i);selection=i;$('atlas').hidden=true;
  G={i,base,list,len:list.at(-1).z,goal:goals[i],score:0,chain:0,hits:0,air:false,launchHeight:0,bolts:[],pops:[],anger:0,harvest:0,hp:3,z:0,x:0,lane:0,tilt:0,jump:0,inv:0,flash:0,power:0,rush:0,age:0,speed:[10.8,12.6,14.5,15.8,16.8][i],dust:[],cue:'',cueTime:0,shake:0,tick:-1,trail:0};
@@ -187,11 +225,12 @@ function finish(win){
  if(win){g.score+=g.hp*150;memory.won[g.i]=true;memory.stars[g.i]=Math.max(memory.stars[g.i],rating)}
  let unlocked=cost.findIndex(c=>prior<c&&starCount()>=c);haptic(win?'win':'hit');
  memory.scores[g.i]=Math.max(memory.scores[g.i],g.score);memory.best=Math.max(old,g.score+g.base);save();
+ const advanced=storyCheckpoint(g,win);
  chime(win?[523,659,784,1047,1318]:[392,330,247,196],.12);
  panel(win?(g.i===4?'Storm cleared!':'Order filled!'):g.hp===0?'Out of hearts':'Short harvest',
  (win?stars(rating):'')+(unlocked>0?'<p class="yellow">New outfit unlocked · '+labels[unlocked]+'</p>':'')+'<div class="result">'+badge(g.i)+g.harvest+' / '+g.goal+'</div><p>'+sp[g.i]+' &nbsp; • &nbsp; '+fmt(g.score+g.base)+' points</p>'+
  (win?'<p class="foot">+'+g.hp*150+' heart bonus'+(g.score+g.base>old?' &nbsp; • &nbsp; New best!':'')+'</p>':'<p class="foot">'+(g.hp===0?'Jump over a full row of crates.':'Follow the glowing rings to fill the order.')+'</p>')+
- (win?g.i<4?button('next',names[g.i+1]):button('again','Run again'):button('retry','Try again'))+button('atlas','World map','plain')+(win?'<p class="foot">'+film(g.i)+'</p>':''),names[g.i])
+ (advanced?button('storynext',g.i===4?'Epilogue':'Next chapter'):win?g.i<4?button('next',names[g.i+1]):button('again','Run again'):button('retry','Try again'))+(campaignActive?button('story','Save & exit','plain'):button('atlas','World map','plain')),names[g.i])
 }
 function steer(d){
  if(state!=='run'&&state!=='start')return;
@@ -458,7 +497,7 @@ function object(o,z){
  if(t==='finish'){
   for(let n=-8;n<8;n++)for(let j=0;j<2;j++){ctx.fillStyle=(n+j)%2?'#fff9ca':'#11343d';ctx.fillRect(x+n*w*.2,y-j*.08*w,.203*w,.081*w)}
   for(let a of [-1,1])beam(x+a*1.54*w,y,x+a*1.54*w,y-w*1.73,w*.037,'#582c23');
-  ctx.fillStyle='#084951';ctx.fillRect(x-1.56*w,y-1.7*w,w*3.12,w*.4);ctx.fillStyle='#ffec83';ctx.font=w*.27+'px Lilita';ctx.textAlign='center';ctx.fillText('SOUTHWEST MUSHROOMS',x,y-w*1.41,w*2.93);ctx.fillStyle='#fff6dc';ctx.beginPath();ctx.arc(x,y-w*1.97,w*.36,0,2*PI);ctx.fill();ctx.drawImage(imgs['southwest-mushrooms'],x-.34*w,y-2.31*w,w*.68,w*.68);return
+  ctx.fillStyle='#084951';ctx.fillRect(x-1.56*w,y-1.7*w,w*3.12,w*.4);ctx.fillStyle='#ffec83';ctx.font=w*.27+'px Lilita';ctx.textAlign='center';ctx.fillText('SPORE RUN',x,y-w*1.41,w*2.93);ctx.fillStyle='#fff6dc';ctx.beginPath();ctx.arc(x,y-w*1.97,w*.36,0,2*PI);ctx.fill();ctx.drawImage(imgs['southwest-mushrooms'],x-.34*w,y-2.31*w,w*.68,w*.68);return
  }
  if(t==='rock'){drawShadow(x,y,w);ctx.drawImage(glow,x-w*.64,y-w*1.04,w*1.28,w*1.28);sprite(16,x,y-w*(.05+.05*sin(9*G.age+o.z)),w*.78);return}
  if(t==='heal'){ctx.drawImage(halo,x-.48*w,y-.94*w,w*.96,w*.96);sprite(15,x,y-w*.16,w*.62);return}
