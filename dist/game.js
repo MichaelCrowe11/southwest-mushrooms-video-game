@@ -93,15 +93,21 @@ function storyMenu(){
  button(c.chapter===5?'storynew':'storycontinue',c.chapter===5?'Replay story':c.chapter===0?'Begin story':'Continue story')+
  (c.chapter>0&&c.chapter<5?button('storyreset','New story','plain'):'')+button('home','Back','plain'),'THE MYCELIUM CHRONICLES');
 }
+// Animated chapter introductions reuse the approved game sprites, not newly generated faces.
+function chapterScene(i){
+ const scene=['valley','valley','night','cave','storm'][i];
+ const cast=[['runner'],['luna'],['runner','luna'],['crown'],['runner','luna','crown']][i];
+ return '<div class="chapter-scene" aria-hidden="true" style="--scene:url('+scene+'.webp)"><div class="chapter-sky"></div><div class="chapter-light"></div><div class="chapter-cast">'+cast.map((id,n)=>'<div class="chapter-actor" style="--sprite:url('+id+'.webp);--delay:'+(-n*.19)+'s"></div>').join('')+'</div></div>';
+}
 function storyChapter(){
  home();campaignActive=true;
  const c=memory.campaign,i=c.chapter;
  if(i>=5)return storyEnding();
  const [name,description,objective]=chapters[i];
- panel(name,'<p>'+description+'</p><p class="foot">'+objective+'</p>'+button('storylaunch','Begin chapter')+button('story','Save & exit','plain'),'CHAPTER '+(i+1)+' / 5');
+ panel(name,chapterScene(i)+'<p>'+description+'</p><p class="foot">'+objective+'</p>'+button('storylaunch','Begin chapter')+button('story','Save & exit','plain'),'CHAPTER '+(i+1)+' / 5');
 }
 function storyEnding(){
- panel('The world lives again','<p>The last golden spore takes root. Shiitake, Luna and the Sun King watch the desert bloom. The network is whole again.</p><p>'+fmt(memory.campaign.total)+' campaign points</p>'+button('storynew','Replay story')+button('home','Title screen','plain'),'STORY COMPLETE');
+ panel('The world lives again',chapterScene(0)+'<p>The last golden spore takes root. Shiitake, Luna and the Sun King watch the desert bloom. The network is whole again.</p><p>'+fmt(memory.campaign.total)+' campaign points</p>'+button('storynew','Replay story')+button('home','Title screen','plain'),'STORY COMPLETE');
 }
 function storyCheckpoint(g,win){
  if(!campaignActive||!win||g.i!==memory.campaign.chapter)return false;
@@ -392,6 +398,7 @@ function point(x,z,h=0){
 }
 // The engine branch defaults to the GPU prototype; ?renderer=canvas restores the original path.
 let terrainGPU,terrainAttempted=false;
+let rendererBackend='canvas';
 function gpuTerrain(sand,night){
  if(!terrainAttempted){
   terrainAttempted=true;
@@ -409,6 +416,7 @@ function backdrop(){
  let begin=Y+F*11/91;
  ctx.fillStyle=night?'#492145':'#864828';ctx.fillRect(0,begin,W,H-begin);
  const accelerated=gpuTerrain(sand,night);
+ rendererBackend=accelerated?'webgl2':'canvas';
  if(accelerated)ctx.drawImage(accelerated,0,0);
  else {
  let step=Math.max(1,round(H/(quality<.85?235:360)));
@@ -616,4 +624,9 @@ function effects(){
   let y=p.y-(.66-o.life)*U*.59;ctx.strokeText(o.txt,p.x,y);ctx.fillText(o.txt,p.x,y)
  }
  ctx.globalAlpha=1
+}
+
+// Read-only diagnostics enabled only on the browser QA URL. No user data is exported.
+if(/[?&]qa=1(?:&|$)/.test(window.location?.search||'')){
+ Object.defineProperty(window,'sporeRunQA',{value:Object.freeze({snapshot:()=>({state,backend:rendererBackend,route:G?.i,position:G?.z,chapter:memory.campaign.chapter,quality,canvas:[canvas.width,canvas.height]})})});
 }

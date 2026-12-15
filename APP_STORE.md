@@ -17,7 +17,7 @@ A tiny hero. A living world. When a storm steals the desert's light, the last go
 
 Race across five colorful worlds as Shiitake, master double jumps, gather luminous mushrooms and unleash Spore Rush. Discover the hidden nursery, explore Moonlight Market and Glow Caverns, and face the Dust Devil in the finale.
 
-- Five-chapter story mode with local checkpoints.
+- Five-chapter story mode with animated introductions and local checkpoints.
 - Arcade mode and replayable routes.
 - Three original fungal characters and unlockable outfits.
 - Collectible spores, combos, stars, haptic feedback and offline gameplay.

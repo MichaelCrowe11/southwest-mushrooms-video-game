@@ -1,4 +1,26 @@
 workflows:
+  spore-run-browser:
+    name: Spore Run browser graphics and gameplay QA
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    environment:
+      node: "22"
+    scripts:
+      - name: Validate scripts and gameplay
+        script: |
+          set -euo pipefail
+          node --check dist/game.js
+          node --check dist/terrain-gpu.js
+          node test/play.cjs
+      - name: Run Chromium visual smoke test
+        script: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.52.0
+          npx playwright install chromium
+          node test/browser.cjs
+    artifacts:
+      - build/browser/*.png
+      - build/browser/*.json
   spore-run-simulator:
     name: Spore Run simulator and screenshots
     instance_type: mac_mini_m2
@@ -12,7 +34,7 @@ workflows:
       - name: Run UI tests on an iPhone simulator
         script: bash ci/simulator.sh
     artifacts:
-      - build/screens/*.png
+      - build/screens/**/*.png
       - build/SporeRun.xcresult
       - build/test.log
   spore-run-testflight:
@@ -37,28 +59,8 @@ workflows:
           xcode-project build-ipa --project SporeRun.xcodeproj --scheme SporeRun
           unzip -Z1 build/ios/ipa/*.ipa > build/files.txt
           grep -E '^Payload/[^/]+.app/dist/index.html$' build/files.txt
-          grep -E '^Payload/[^/]+.app/dist/boss.webp
-          grep -E '^Payload/[^/]+.app/PrivacyInfo.xcprivacy$' build/files.txt
-    artifacts:
-      - build/ios/ipa/*.ipa
-      - /tmp/xcodebuild_logs/*.log
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: true
-        submit_to_app_store: false
- build/files.txt
-          grep -E '^Payload/[^/]+.app/dist/terrain-gpu.js
-          grep -E '^Payload/[^/]+.app/PrivacyInfo.xcprivacy$' build/files.txt
-    artifacts:
-      - build/ios/ipa/*.ipa
-      - /tmp/xcodebuild_logs/*.log
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: true
-        submit_to_app_store: false
- build/files.txt
+          grep -E '^Payload/[^/]+.app/dist/boss.webp$' build/files.txt
+          grep -E '^Payload/[^/]+.app/dist/terrain-gpu.js$' build/files.txt
           grep -E '^Payload/[^/]+.app/PrivacyInfo.xcprivacy$' build/files.txt
     artifacts:
       - build/ios/ipa/*.ipa

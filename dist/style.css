@@ -166,3 +166,40 @@ h1{position:absolute;top:max(10%,calc(var(--top) + 50px));left:4%;width:min(66vw
 #touchControls button[data-move="0"]{aspect-ratio:auto;min-width:84px;padding:0 14px;font:clamp(16px,4.65vmin,22px)/1 Lilita;color:#09242b;background:linear-gradient(#fff1a5,#ffc451);border-color:#fff6c4}
 #touchControls button[data-move="0"] span{font-size:1.2em}
 #hud:has(+ #touchControls:not([hidden])) #tips{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 66px);font-size:13px}
+
+/* Standalone title menu and animated, original-art story interludes. */
+.actions{gap:clamp(9px,1.6vh,22px)}
+.actions>.gold{width:min(100%,360px);font-size:clamp(23px,4.8vmin,42px);min-height:48px}
+.chapter-scene{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:16/7;width:100%;border-radius:16px;margin:10px 0 14px;border:1px solid #ffe9ad80;background:#082d36}
+.chapter-sky{position:absolute;inset:-9%;background:var(--scene) center/cover;animation:chapter-pan 12s ease-in-out infinite alternate;z-index:-2}
+.chapter-light{position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 70%,#ffc76840,transparent 65%),linear-gradient(transparent 48%,#071b26c9)}
+.chapter-cast{position:absolute;inset:0 0 0;display:flex;align-items:flex-end;justify-content:center;gap:0}
+.chapter-actor{width:clamp(66px,23%,125px);aspect-ratio:1;background-image:var(--sprite);background-size:800% 500%;animation:chapter-run .83s steps(1,end) infinite;animation-delay:var(--delay);filter:drop-shadow(0 7px 5px #0007);margin-bottom:2%}
+@keyframes chapter-pan{from{transform:translate(-2%,0) scale(1)}to{transform:translate(2%,-1%) scale(1.1)}}
+@keyframes chapter-run{0.0000%{background-position:0% 0%}
+4.1667%{background-position:14.285714285714285% 0%}
+8.3333%{background-position:28.57142857142857% 0%}
+12.5000%{background-position:42.857142857142854% 0%}
+16.6667%{background-position:57.14285714285714% 0%}
+20.8333%{background-position:71.42857142857143% 0%}
+25.0000%{background-position:85.71428571428571% 0%}
+29.1667%{background-position:100% 0%}
+33.3333%{background-position:0% 25%}
+37.5000%{background-position:14.285714285714285% 25%}
+41.6667%{background-position:28.57142857142857% 25%}
+45.8333%{background-position:42.857142857142854% 25%}
+50.0000%{background-position:57.14285714285714% 25%}
+54.1667%{background-position:71.42857142857143% 25%}
+58.3333%{background-position:85.71428571428571% 25%}
+62.5000%{background-position:100% 25%}
+66.6667%{background-position:0% 50%}
+70.8333%{background-position:14.285714285714285% 50%}
+75.0000%{background-position:28.57142857142857% 50%}
+79.1667%{background-position:42.857142857142854% 50%}
+83.3333%{background-position:57.14285714285714% 50%}
+87.5000%{background-position:71.42857142857143% 50%}
+91.6667%{background-position:85.71428571428571% 50%}
+95.8333%{background-position:100% 50%} 100%{background-position:0% 0%}}
+@media(max-aspect-ratio:4/5){.actions{gap:12px;bottom:max(4%,calc(env(safe-area-inset-bottom) + 10px))}.actions>.gold{width:min(76vw,360px)}}
+@media(max-height:540px) and (orientation:landscape){.actions{gap:7px}.actions>.gold{font-size:clamp(18px,5vh,29px);min-height:42px;padding:.3em 1em}.chapter-scene{max-height:28vh;aspect-ratio:16/7}}
+@media(prefers-reduced-motion:reduce){.chapter-sky,.chapter-actor{animation:none!important}}

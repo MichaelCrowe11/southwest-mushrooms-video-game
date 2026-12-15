@@ -1,0 +1,56 @@
+// Run with npm install --no-save --no-package-lock playwright@1.52.0
+// and npx playwright install chromium. Local-only preview; no remote account needed.
+const {chromium}=require('playwright');
+const {createServer}=require('node:http');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const root=path.resolve('dist');
+const output=path.resolve('build/browser');
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2'};
+const server=createServer(async(req,res)=>{
+ try{
+  const u=new URL(req.url,'http://localhost');
+  const file=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));
+  if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return}
+  const b=await fs.readFile(file);res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'}).end(b);
+ }catch{res.writeHead(404).end()}
+});
+(async()=>{
+ await fs.mkdir(output,{recursive:true});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ let browser;
+ const results=[];
+ try{
+  browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+  for(const [name,w,h] of [['portrait',390,844],['landscape',844,390]]){
+   for(const mode of ['auto','canvas']){
+    const context=await browser.newContext({viewport:{width:w,height:h},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+    const page=await context.newPage(),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
+    await page.goto('http://127.0.0.1:'+server.address().port+'/?qa=1&renderer='+mode);
+    await page.getByRole('button',{name:'STORY MODE'}).click();
+    await page.getByRole('button',{name:'Begin story'}).click();
+    await page.locator('.chapter-actor').first().waitFor();
+    await page.screenshot({path:path.join(output,name+'-'+mode+'-chapter.png')});
+    await page.getByRole('button',{name:'Begin chapter'}).click();
+    await page.waitForFunction(()=>window.sporeRunQA.snapshot().state==='run',{},{timeout:20000});
+    const first=await page.evaluate(()=>window.sporeRunQA.snapshot());
+    await page.waitForFunction(z=>window.sporeRunQA.snapshot().position>z+2,first.position);
+    const later=await page.evaluate(()=>window.sporeRunQA.snapshot());
+    assert.ok(later.position>first.position);
+    if(mode==='canvas')assert.equal(later.backend,'canvas');
+    if(mode==='auto')assert.equal(later.backend,'webgl2','GPU backend must initialize in QA Chromium');
+    await page.screenshot({path:path.join(output,name+'-'+mode+'-run.png')});
+    await page.getByRole('button',{name:'Pause',exact:true}).click();
+    await page.getByRole('button',{name:'Resume',exact:true}).click();
+    assert.deepEqual(errors,[]);
+    results.push({name,mode,first,later});
+    await context.close();
+   }
+  }
+  await fs.writeFile(path.join(output,'results.json'),JSON.stringify(results,null,2));
+  console.log('Browser story entry, rendering, movement, screenshots, pause and resume OK');
+ }finally{if(browser)await browser.close();server.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
