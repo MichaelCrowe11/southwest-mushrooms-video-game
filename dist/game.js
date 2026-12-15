@@ -18,10 +18,23 @@ for(let i=0;i<5;i++){memory.scores[i]??=0;memory.won[i]??=false;if(memory.won[i]
 const starCount=()=>memory.stars.reduce((n,v)=>n+v,0);
 function stars(n){return '<div class="stars" aria-label="'+n+' of 3 stars">'+[1,2,3].map(i=>svg('star',i>n?'dim':'')).join('')+'</div>'}
 function save(){try{localStorage.setItem('swm-run-1',JSON.stringify(memory))}catch{}}
-let imgs={},ready=false,failed=false;
-const assets=Promise.all(['valley','night','sand','runner','boss','cave','storm','luna','crown','southwest-mushrooms',...Array.from({length:18},(_,n)=>n)].map(k=>new Promise((resolve,reject)=>{
- const i=imgs[k]=new Image();i.onload=resolve;i.onerror=reject;i.src=k+(k==='southwest-mushrooms'?'.png':'.webp')
-}))).then(()=>{ready=true}).catch(()=>failed=true);
+const imgs={},loaded=new Map();
+const skies=['valley','valley','night','cave','storm'];
+function loadArt(key){
+ if(!loaded.has(key))loaded.set(key,new Promise((resolve,reject)=>{
+  const i=imgs[key]=new Image();
+  i.onload=resolve;i.onerror=()=>{loaded.delete(key);reject(new Error('Missing art '+key))};
+  i.src=key+(key==='southwest-mushrooms'?'.png':'.webp')
+ }));
+ return loaded.get(key)
+}
+async function loadRoute(i){
+ const needed=[skies[i],skins[memory.skin],'sand','southwest-mushrooms',...Array.from({length:18},(_,n)=>n)];
+ if(i===4)needed.push('boss');
+ await Promise.all(needed.map(loadArt));
+ // Release full-resolution backgrounds and animation sheets from previous routes.
+ for(const key of [...skins,...skies,'boss'])if(!needed.includes(key)){loaded.delete(key);delete imgs[key]}
+}
 for(let i=0;i<37;i++){
  const p=document.createElement('i'),r=Math.random()*5+1;
  p.style.cssText='left:'+Math.random()*97+'%;width:'+r+'px;height:'+r+'px;animation-duration:'+(7+Math.random()*13)+'s;animation-delay:-'+20*Math.random()+'s';$('pollen').append(p)
@@ -65,12 +78,12 @@ $('expand').hidden=!full;
 let state='home',G,origin,focusReturn;
 function panel(title,body,tag='',canClose=false){
  const box=$('box');if($('overlay').hidden)focusReturn=document.activeElement;
- $('overlay').hidden=false;box.innerHTML=(canClose?'<button class="close" data-a="close" aria-label="Close">'+svg('x')+'</button>':'')+(tag?'<div class="tag">'+tag+'</div>':'')+'<h2 id="heading">'+title+'</h2>'+body;
+ $('overlay').hidden=false;syncTouch();box.innerHTML=(canClose?'<button class="close" data-a="close" aria-label="Close">'+svg('x')+'</button>':'')+(tag?'<div class="tag">'+tag+'</div>':'')+'<h2 id="heading">'+title+'</h2>'+body;
  box.scrollTop=0;box.querySelector('.gold,button:last-child')?.focus({preventScroll:true})
 }
-function hidePanel(){$('overlay').hidden=true;$('box').innerHTML=''}
+function hidePanel(){$('overlay').hidden=true;$('box').innerHTML='';syncTouch()}
 function home(){
- hidePanel();$('atlas').hidden=true;state='home';$('home').hidden=false;$('hud').hidden=canvas.hidden=$('pause').hidden=true;$('expand').hidden=!full;G=null
+ hidePanel();$('atlas').hidden=true;state='home';$('home').hidden=false;$('hud').hidden=canvas.hidden=$('pause').hidden=true;$('expand').hidden=!full;G=null;syncTouch()
 }
 let selection=0;
 const positions=[[15,67],[31,40],[51,67],[67,35],[88,53]];
@@ -90,7 +103,7 @@ function closet(){
 window.addEventListener('resize',()=>{if(state==='map'&&$('overlay').hidden)worldMap()});
 function pause(){
  if(state!=='run'&&state!=='start')return;
- origin=state;state='pause';
+ tap=null;origin=state;state='pause';
  panel('Paused','<p>'+sp[G.i]+' &nbsp; '+G.harvest+' / '+G.goal+'</p>'+button('resume','Resume')+button('retry','Restart route','plain')+button('home','Title screen','plain'),names[G.i])
 }
 function action(a){
@@ -108,13 +121,13 @@ function action(a){
  case 'sound':memory.mute=!memory.mute;save();enableAudio();soundUI();tone(685);break;
  case 'expand':(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});break;
  case 'help':
-  panel('How to play','<div class="row">'+badge(0)+'<div>Collect the glowing target. Chain matches for up to 5× points. In the gorge, gems strike the boss.</div></div><div class="row"><img alt="" src="3.webp"><div>Jump crates and fireballs. Jump again in midair for extra height. Winged hearts heal you.</div></div><div class="row">'+svg('orb')+'<div>10 golden spores trigger Spore Rush. Smash crates and pull in every pickup for 5 seconds.</div></div><p>'+(touch()?'Swipe left or right to steer. Swipe up or tap to jump.':'Use ← and → or A and D to steer.<br>Space or ↑ jumps. Esc pauses.')+'</p>'+button('play','Play')+'<p class="foot">Inspired by <a href="https://www.youtube.com/@SouthwestMushrooms" target="_blank" rel="noopener">Southwest Mushrooms on YouTube</a><br><a href="privacy.html">Privacy &amp; support</a></p>','',true);break;
+  panel('How to play','<div class="row">'+badge(0)+'<div>Collect the glowing target. Chain matches for up to 5× points. In the gorge, gems strike the boss.</div></div><div class="row"><img alt="" src="3.webp"><div>Jump crates and fireballs. Jump again in midair for extra height. Winged hearts heal you.</div></div><div class="row">'+svg('orb')+'<div>10 golden spores trigger Spore Rush. Smash crates and pull in every pickup for 5 seconds.</div></div><p>'+(touch()?'Use the arrow buttons and Jump, or swipe to steer and tap the trail to jump.':'Use ← and → or A and D to steer.<br>Space or ↑ jumps. Esc pauses.')+'</p>'+button('play','Play')+'<p class="foot">Inspired by <a href="https://www.youtube.com/@SouthwestMushrooms" target="_blank" rel="noopener">Southwest Mushrooms on YouTube</a><br><a href="privacy.html">Privacy &amp; support</a></p>','',true);break;
  case 'records':
   panel('Records',names.map((n,i)=>'<div class="row">'+badge(i)+'<div>'+n+stars(memory.stars[i])+'<span class="foot">'+(memory.won[i]?film(i):'Open')+'</span></div><strong>'+fmt(memory.scores[i])+'</strong></div>').join('')+'<p>Best total &nbsp; '+fmt(memory.best)+'</p>'+button('close','Back'),' ',true);break;
  case 'close':hidePanel();focusReturn?.focus();break;
  case 'play':start(memory.won.every(Boolean)?0:memory.won.indexOf(false));break;
  case 'pause':pause();break;
- case 'resume':hidePanel();state=origin;last=performance.now();schedule();break;
+ case 'resume':hidePanel();state=origin;syncTouch();last=performance.now();schedule();break;
  case 'retry':start(G.i,G.base);break;
  case 'next':start(G.i+1,G.base+G.score);break;
  case 'again':start(0);break;
@@ -122,7 +135,7 @@ function action(a){
  case 'home':home();break
  }
 }
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(b&&(!$('overlay').hidden&&!b.closest('#box')))return;if(b)action(b.dataset.a)});
+document.addEventListener('click',e=>{let b=e.target.closest('button');if(b&&(!$('overlay').hidden&&!b.closest('#box')))return;if(b?.dataset.a)action(b.dataset.a)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();audio?.suspend().catch(()=>{})}});
 window.addEventListener('blur',pause);
 function makeCourse(i){
@@ -152,13 +165,15 @@ function makeCourse(i){
 }
 async function start(i,base=0){
  if(state==='load')return;state='load';hidePanel();
- if(!ready){panel('Getting ready','<p>Loading the trail…</p>');await assets;if(failed){panel('Trail unavailable','<p>Some game art could not load.</p>'+button('reload','Reload'));return}hidePanel()}
+ panel('Getting ready','<p>Loading the trail…</p>');
+ try{await loadRoute(i)}catch{state='error';panel('Trail unavailable','<p>Some game art could not load.</p>'+button('launch','Try again')+button('home','Title screen','plain'));selection=i;return}
+ hidePanel();tap=null;
  let list=makeCourse(i);selection=i;$('atlas').hidden=true;
  G={i,base,list,len:list.at(-1).z,goal:goals[i],score:0,chain:0,hits:0,air:false,launchHeight:0,bolts:[],pops:[],anger:0,harvest:0,hp:3,z:0,x:0,lane:0,tilt:0,jump:0,inv:0,flash:0,power:0,rush:0,age:0,speed:[10.8,12.6,14.5,15.8,16.8][i],dust:[],cue:'',cueTime:0,shake:0,tick:-1,trail:0};
  $('home').hidden=$('expand').hidden=true;canvas.hidden=$('hud').hidden=$('pause').hidden=false;
  $('specimen').src=targetFile(i);$('species').textContent=sp[i];
- $('tips').textContent=touch()?'Swipe to steer  •  Tap to jump':'←  →   Steer      •      Space   Jump';
- if(i===4)$('tips').textContent='Catch the gems  •  Jump the fireballs';state='start';resize();hud();beat=0;next=0;last=performance.now();schedule()
+ $('tips').textContent=touch()?'Swipe or use the buttons':'←  →   Steer      •      Space   Jump';
+ if(i===4)$('tips').textContent='Catch the gems  •  Jump the fireballs';state='start';syncTouch();resize();hud();beat=0;next=0;last=performance.now();schedule()
 }
 function hud(){
  $('combo').hidden=G.chain<2;$('combo').textContent=Math.min(5,G.chain)+'× combo';
@@ -181,6 +196,7 @@ function finish(win){
 function steer(d){
  if(state!=='run'&&state!=='start')return;
  if(d){G.lane=clamp(G.lane+d,-1,1);tone(210,.12,'sine',.085,0,340)}
+ else if(state==='start'&&G.age>1.88){G.bufferJump=true}
  else if(state==='run'&&(!G.jump||!G.air&&G.jump>.11)){
   G.air=G.jump>0;G.launchHeight=jumpHeight();G.jump=.001;
   if(G.air)burst(G.x,'#adfff9',15,G.launchHeight);
@@ -206,14 +222,30 @@ document.addEventListener('keydown',e=>{
  let d={arrowleft:-1,a:-1,arrowright:1,d:1,' ':0,arrowup:0,w:0}[k];
  if(d!==undefined){e.preventDefault();steer(d)}
 });
+const touchControls=$('touchControls');
+function syncTouch(){
+ touchControls.hidden=!touch()||!$('overlay').hidden||(state!=='start'&&state!=='run');
+}
+window.addEventListener('resize',syncTouch);
+// Act on contact rather than release. Let keyboard and assistive input use click.
+function controlMove(e){
+ if(touchControls.hidden||!$('overlay').hidden)return;
+ const button=e.target.closest('[data-move]');
+ if(!button||!touchControls.contains(button))return;
+ if(e.type==='pointerdown'){if(e.button!==0)return;e.preventDefault()}
+ else if(e.detail!==0)return;
+ enableAudio();steer(Number(button.dataset.move));
+}
+touchControls.addEventListener('pointerdown',controlMove);
+touchControls.addEventListener('click',controlMove);
 let tap=null;
-canvas.onpointerdown=e=>{enableAudio();canvas.setPointerCapture(e.pointerId);tap={x:e.clientX,y:e.clientY,id:e.pointerId}};
+canvas.onpointerdown=e=>{if(tap||e.button!==0)return;enableAudio();canvas.setPointerCapture(e.pointerId);tap={x:e.clientX,y:e.clientY,id:e.pointerId}};
 canvas.onpointermove=e=>{
  if(!tap||tap.id!==e.pointerId)return;let x=e.clientX-tap.x,y=e.clientY-tap.y;
  if(Math.max(abs(x),abs(y))>22){if(abs(x)>abs(y))steer(Math.sign(x));else if(y<0)steer(0);tap=null}
 };
-canvas.onpointerup=e=>{if(tap&&tap.id===e.pointerId)steer(0);tap=null};
-canvas.onpointercancel=()=>tap=null;
+canvas.onpointerup=e=>{if(tap?.id!==e.pointerId)return;tap=null;steer(0)};
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(tap?.id===e.pointerId)tap=null};
 function cue(text,t=1){G.cue=text;G.cueTime=t}
 function burst(x,color,count,height=.55){
  for(let i=0;i<count;i++)G.dust.push({x,y:height,z:0,vx:Math.random()*3.4-1.7,vy:Math.random()*2.6,vz:Math.random()*4-2,life:Math.random()*.36+.28,color,r:.012+Math.random()*.027})
@@ -226,7 +258,7 @@ function update(dt){
  if(state==='start'){
   const k=floor(g.age/.72);
   if(k!==g.tick){g.tick=k;tone(k<3?475:940,.19,'triangle',.24);cue(k===0?names[g.i]:k<3?String(3-k):'GO!',.62)}
-  if(k>=3){state='run';g.age=0}return
+  if(k>=3){state='run';g.age=0;if(g.bufferJump)steer(0)}return
  }
  music();g.anger-=dt;
  for(let shot of g.bolts)shot.t+=dt*2.5;
@@ -272,7 +304,7 @@ function update(dt){
  if(g.z>=g.len)finish(g.harvest>=g.goal)
 }
 // Forward projection in lane widths. The track bends relative to the current tangent.
-let quality=1,lag=0;
+let quality=1,lag=0,smooth=0;
 let W,H,L,U,Y,F,offset,wind,road,nightRoad,glow,orb,shadow,halo,vignette;
 function buffer(w,h,f){let c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return c}
 function radial(colors){
@@ -306,7 +338,7 @@ function buildArt(){
  nightRoad=buffer(3072,1024,c=>{c.drawImage(road,0,0);c.globalCompositeOperation='multiply';c.fillStyle='#8154ae';c.fillRect(0,0,3072,1024);c.globalCompositeOperation='screen';c.fillStyle='#0b1445';c.fillRect(0,0,3072,1024)})
 }
 function resize(){
- if(!G)return;
+ if(!G||!imgs.sand)return;
  let dpr=Math.min(devicePixelRatio||1,2,2050/Math.max(innerWidth,innerHeight))*quality;
  W=canvas.width=round(innerWidth*dpr);H=canvas.height=round(innerHeight*dpr);
  L=Math.min(H*.265,W*.282);U=Math.min(H*.264,L*1.17);Y=H*(W<H?.305:.292);F=H*(W<H?.82:.855)-Y;
@@ -320,7 +352,7 @@ function point(x,z,h=0){
  let s=11/(11+z);return {x:W*.5+(x-offset+bend(z))*s*L,y:Y+s*(F-h*U),s}
 }
 function backdrop(){
- const night=G.i===2||G.i===3,bg=[imgs.valley,imgs.valley,imgs.night,imgs.cave,imgs.storm][G.i];
+ const night=G.i===2||G.i===3,bg=imgs[skies[G.i]];
  let bh=Math.max(H*.645,W*.314),bw=Math.max(bh*1.777,W*1.18);
  let top=Y+H*.08-bh*.69;
  if(night&&W>H*1.6){top=Y+H*.08-bh*.62}
@@ -481,8 +513,10 @@ function frame(){
  cancelAnimationFrame(raf);clearTimeout(timer);
  if(state!=='start'&&state!=='run')return;
  const time=performance.now(),dt=clamp((time-last)/1000,.001,.065);last=time;
- if(dt>.037)lag++;else lag=Math.max(0,lag-1);
- if(lag>=12&&quality>.61&&Math.max(W,H)>880){quality*=.8;lag=0;resize()}
+ if(dt>.034)lag++;else lag=Math.max(0,lag-1);
+ if(dt<.021)smooth++;else smooth=Math.max(0,smooth-8);
+ if(smooth>240&&quality<1){quality=Math.min(1,quality*1.25);smooth=lag=0;resize()}
+ if(lag>=12&&quality>.61&&Math.max(W,H)>880){quality=Math.max(.6,quality*.8);smooth=lag=0;resize()}
  schedule();update(dt);render()
 }
 function bossPosition(){
