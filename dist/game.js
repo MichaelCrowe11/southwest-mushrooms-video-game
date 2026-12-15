@@ -127,7 +127,7 @@ let selection=0;
 const positions=[[15,67],[31,40],[51,67],[67,35],[88,53]];
 function worldMap(i=selection){
  home();state='map';selection=i;$('home').hidden=true;$('atlas').hidden=false;
- const pins=numbered=>names.map((title,n)=>'<button aria-label="'+title+'" aria-pressed="'+(i===n)+'" data-a="pin'+n+'" style="left:'+positions[n][0]+'%;top:'+positions[n][1]+'%">'+(n+1)+(numbered?'':stars(memory.stars[n]))+'</button>').join('');
+ const pins=numbered=>names.map((title,n)=>'<button aria-label="'+title+'" aria-pressed="'+(i===n)+'" data-a="pin'+n+'" style="left:'+positions[n][0]+'%;top:'+positions[n][1]+'%">'+(n+1)+(numbered?'<span class="route-label">'+title+'</span>':stars(memory.stars[n]))+'</button>').join('');
  $('pins').innerHTML=pins(false);$('choices').innerHTML=pins(true);
  $('vista').style.backgroundPosition=matchMedia('(max-aspect-ratio:7/5)').matches?positions[i][0]+'% center':'50% 50%';
  $('tally').innerHTML=svg('star')+starCount()+'/15';

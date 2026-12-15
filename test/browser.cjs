@@ -51,6 +51,12 @@ const server=createServer(async(req,res)=>{
     await page.screenshot({path:path.join(output,name+'-'+mode+'-run.png')});
     await page.getByRole('button',{name:'Pause',exact:true}).click();
     await page.getByRole('button',{name:'Resume',exact:true}).click();
+    await page.getByRole('button',{name:'Pause',exact:true}).click();
+    await page.getByRole('button',{name:'Save & exit'}).click();
+    await page.getByRole('button',{name:'Back',exact:true}).click();
+    await page.getByRole('button',{name:'World map',exact:true}).click();
+    await page.getByRole('button',{name:'Dust Devil Gorge',exact:true}).click();
+    await page.getByRole('button',{name:'Face boss',exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     results.push({name,mode,first,later});
     await context.close();

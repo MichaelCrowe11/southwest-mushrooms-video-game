@@ -203,3 +203,8 @@ h1{position:absolute;top:max(10%,calc(var(--top) + 50px));left:4%;width:min(66vw
 @media(max-aspect-ratio:4/5){.actions{gap:12px;bottom:max(4%,calc(env(safe-area-inset-bottom) + 10px))}.actions>.gold{width:min(76vw,360px)}}
 @media(max-height:540px) and (orientation:landscape){.actions{gap:7px}.actions>.gold{font-size:clamp(18px,5vh,29px);min-height:42px;padding:.3em 1em}.chapter-scene{max-height:28vh;aspect-ratio:16/7}}
 @media(prefers-reduced-motion:reduce){.chapter-sky,.chapter-actor{animation:none!important}}
+
+/* Keep route names visible in the phone map and exposed to VoiceOver. */
+#choices button{flex:1;min-width:0;max-width:92px;width:auto;min-height:52px;aspect-ratio:auto;flex-direction:column;gap:3px;font-size:18px;padding:4px 2px}
+#choices .route-label{font:700 clamp(9px,2.6vw,12px)/1.08 body,system-ui;text-align:center;overflow-wrap:anywhere}
+@media(max-height:540px) and (orientation:landscape){#choices button{min-height:44px}.route-label{font-size:10px}}

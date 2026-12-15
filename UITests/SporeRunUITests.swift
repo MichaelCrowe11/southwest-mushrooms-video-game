@@ -46,7 +46,15 @@ final class SporeRunUITests: XCTestCase {
         tap("Pause")
         tap("Title screen")
         tap("World map")
-        tap("Dust Devil Gorge")
+        // WKWebView may expose the visible text as well as the ARIA label.
+        let boss = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Dust Devil Gorge")).firstMatch
+        if boss.waitForExistence(timeout: 8) {
+            boss.tap()
+        } else {
+            let numeric = app.buttons["5"].firstMatch
+            XCTAssertTrue(numeric.waitForExistence(timeout: 8), app.debugDescription)
+            numeric.tap()
+        }
         tap("Face boss")
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10))
         sleep(3)

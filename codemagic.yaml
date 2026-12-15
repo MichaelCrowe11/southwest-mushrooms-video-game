@@ -57,6 +57,7 @@ workflows:
           set -euo pipefail
           xcode-project use-profiles
           xcode-project build-ipa --project SporeRun.xcodeproj --scheme SporeRun
+          python3 ci/verify_ipa.py build/ios/ipa/SporeRun.ipa
           unzip -Z1 build/ios/ipa/*.ipa > build/files.txt
           grep -E '^Payload/[^/]+.app/dist/index.html$' build/files.txt
           grep -E '^Payload/[^/]+.app/dist/boss.webp$' build/files.txt
