@@ -351,6 +351,15 @@ function bend(z){return wind*z*z/(z+34)*.061}
 function point(x,z,h=0){
  let s=11/(11+z);return {x:W*.5+(x-offset+bend(z))*s*L,y:Y+s*(F-h*U),s}
 }
+// The engine branch defaults to the GPU prototype; ?renderer=canvas restores the original path.
+let terrainGPU,terrainAttempted=false;
+function gpuTerrain(sand,night){
+ if(!terrainAttempted){
+  terrainAttempted=true;
+  if(typeof SporeTerrainGPU!=='undefined'&&!/[?&]renderer=canvas(?:&|$)/.test(window.location?.search||''))terrainGPU=SporeTerrainGPU.create();
+ }
+ return terrainGPU?.draw(sand,{width:W,height:H,horizon:Y,focal:F,lane:L,offset,distance:G.z,wind,night});
+}
 function backdrop(){
  const night=G.i===2||G.i===3,bg=imgs[skies[G.i]];
  let bh=Math.max(H*.645,W*.314),bw=Math.max(bh*1.777,W*1.18);
@@ -360,12 +369,16 @@ function backdrop(){
  const sand=night?nightRoad:road;
  let begin=Y+F*11/91;
  ctx.fillStyle=night?'#492145':'#864828';ctx.fillRect(0,begin,W,H-begin);
+ const accelerated=gpuTerrain(sand,night);
+ if(accelerated)ctx.drawImage(accelerated,0,0);
+ else {
  let step=Math.max(1,round(H/(quality<.85?235:360)));
  for(let y=Math.floor(begin);y<H+step;y+=step){
   const scale=(y-Y)/F,z=11/scale-11,span=6*scale*L;
   let x=W/2+(bend(z)-offset)*scale*L,sy=1023-((G.z+z+30)*256%1024);
   let dh=clamp(11*step*256/(F*scale*scale),1,70);
   ctx.drawImage(sand,0,Math.min(1024-dh,sy),3072,dh,x-span/2,y,span,step+.3)
+ }
  }
  if(G.i>=3){ctx.fillStyle=G.i===3?'#1a359864':'#aa18396b';ctx.fillRect(0,begin,W,H-begin)}
  let haze=ctx.createLinearGradient(0,begin,0,Y+F*.53);haze.addColorStop(0,G.i===3?'#5cecffff':night?'#d98b969e':'#ffde90cb');haze.addColorStop(1,'#fb997100');ctx.fillStyle=haze;ctx.fillRect(0,begin,W,F*.53)
