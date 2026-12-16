@@ -57,7 +57,7 @@
 <section id="adventure" hidden aria-label="Story adventure"><canvas id="adventureCanvas" aria-label="Tap a destination to explore"></canvas>
  <div class="adventure-hud"><div><small>STORY MODE</small><strong id="adventureTitle"></strong><span id="adventureObjective"></span></div><span id="adventureHearts" aria-label="Health"></span></div>
  <div id="adventureNote" role="status"></div>
- <div id="adventureControls" role="group" aria-label="Adventure controls"><div class="adventure-dpad"><button data-dir="up" aria-label="Walk up">↑</button><button data-dir="left" aria-label="Walk left">←</button><button data-dir="down" aria-label="Walk down">↓</button><button data-dir="right" aria-label="Walk right">→</button></div><button data-dir="act" aria-label="Interact or attack">ACT</button></div>
+ <div id="adventureControls" role="group" aria-label="Adventure controls"><div id="adventureJoystick" role="button" tabindex="0" aria-label="Movement joystick"><span id="joyKnob"></span></div><div class="adventure-actions"><button data-dir="dash" id="adventureDash" aria-label="Dodge">DODGE</button><button data-dir="interact" aria-label="Interact">USE</button><button data-dir="attack" aria-label="Attack">ATTACK</button></div></div>
 </section>
 <div class="toolbar">
 <button class="homeOnly" data-a="records" aria-label="Records" title="Records"><svg class="yellow"><use href="#cup"/></svg></button>

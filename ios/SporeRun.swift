@@ -27,6 +27,7 @@ struct GameView: UIViewRepresentable {
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.userContentController.add(context.coordinator, name: "impact")
+        configuration.userContentController.add(context.coordinator, name: "gameAudio")
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
         view.scrollView.contentInsetAdjustmentBehavior = .never
@@ -39,15 +40,18 @@ struct GameView: UIViewRepresentable {
 
     func updateUIView(_ view: WKWebView, context: Context) {
         if phase != .active {
+            context.coordinator.audio.setForeground(false)
             view.evaluateJavaScript("if (typeof pause === 'function') pause()",
                                     completionHandler: nil)
         } else {
-            context.coordinator.prepareAudio()
+            context.coordinator.audio.setForeground(true)
         }
     }
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Bridge) {
         view.configuration.userContentController.removeScriptMessageHandler(forName: "impact")
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "gameAudio")
+        coordinator.audio.setForeground(false)
         view.navigationDelegate = nil
     }
 
@@ -55,21 +59,13 @@ struct GameView: UIViewRepresentable {
     final class Bridge: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         private let game = Bundle.main.url(forResource: "index", withExtension: "html",
                                            subdirectory: "dist")
+        let audio = GameAudio()
         private let pick = UISelectionFeedbackGenerator()
         private let jump = UIImpactFeedbackGenerator(style: .soft)
         private let hit = UIImpactFeedbackGenerator(style: .rigid)
         private let finish = UINotificationFeedbackGenerator()
 
-        func prepareAudio() {
-            do {
-                let session = AVAudioSession.sharedInstance()
-                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-                try session.setActive(true)
-            } catch {
-                // A subsequent foreground transition or user gesture can recover audio.
-                NSLog("Spore Run audio session: %@", error.localizedDescription)
-            }
-        }
+        func prepareAudio() { audio.prepare() }
 
         func loadGame(in view: WKWebView) {
             guard let game else {
@@ -103,9 +99,13 @@ struct GameView: UIViewRepresentable {
 
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
-            guard message.name == "impact", message.frameInfo.isMainFrame,
-                  message.frameInfo.request.url?.isFileURL == true,
-                  let event = message.body as? String else { return }
+            guard message.frameInfo.isMainFrame,
+                  message.frameInfo.request.url?.isFileURL == true else { return }
+            if message.name == "gameAudio", let body = message.body as? [String: Any] {
+                audio.receive(body)
+                return
+            }
+            guard message.name == "impact", let event = message.body as? String else { return }
             switch event {
             case "pick": pick.selectionChanged()
             case "jump": jump.impactOccurred()

@@ -17,8 +17,8 @@ final class SporeRunUITests: XCTestCase {
         let chapter = app.buttons["Begin chapter"].firstMatch
         XCTAssertTrue(chapter.waitForExistence(timeout: 10))
         chapter.tap()
-        XCTAssertTrue(app.buttons["Walk up"].waitForExistence(timeout: 20))
-        XCTAssertTrue(app.buttons["Interact or attack"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Movement joystick"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Attack"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
     }
 

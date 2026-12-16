@@ -40,7 +40,11 @@ for(let i=0;i<37;i++){
  p.style.cssText='left:'+Math.random()*97+'%;width:'+r+'px;height:'+r+'px;animation-duration:'+(7+Math.random()*13)+'s;animation-delay:-'+20*Math.random()+'s';$('pollen').append(p)
 }
 let audio,bus,beat=0,next=0,storyBeat=0,storyNext=0;
+const nativeAudio=window.webkit?.messageHandlers?.gameAudio;
+let nativeMode='off',nativeMuted=null;
+function audioMode(value){nativeMode=value;nativeAudio?.postMessage({command:'mode',value})}
 function enableAudio(){
+ if(nativeAudio){if(nativeMuted!==!!memory.mute){nativeMuted=!!memory.mute;nativeAudio.postMessage({command:'mute',value:nativeMuted})}return}
  const Audio=window.AudioContext||window.webkitAudioContext;
  if((!audio||audio.state==='closed')&&Audio)try{
   audio=new Audio();bus=audio.createGain();bus.connect(audio.destination);
@@ -64,6 +68,7 @@ function storyMusic(i){
  }
 }
 function tone(f,d=.15,type='sine',v=.12,delay=0,end=f){
+ if(nativeAudio){if(!memory.mute)nativeAudio.postMessage({command:'tone',frequency:f,end,duration:d,kind:type,volume:v,delay});return}
  if(!audio||memory.mute||audio.state!=='running')return;
  const t=audio.currentTime+delay,o=audio.createOscillator(),g=audio.createGain();
  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+d*.8);
@@ -96,11 +101,11 @@ const full=!!document.fullscreenEnabled;
 $('expand').hidden=!full;
 let state='home',G,origin,focusReturn;
 const chapters=[
- ['The last golden spore','When a dust storm steals the light from the desert, Shiitake sets out to carry the last living spores across the valley.','Gather blue oysters to restore the first grove.'],
- ['The hidden nursery','Luna follows a faint pulse beneath the nursery floor. The missing light is traveling through a vast underground network.','Collect Lion’s Mane and awaken the network.'],
- ['The moonlight signal','The market has fallen silent. Luna and Shiitake find a trail of luminous spores pointing toward the mountains.','Follow the pink oysters through the night.'],
- ['Heart of the mycelium','The Sun King guards a cavern where the network remembers every living grove. Its light is fading.','Recover the golden oysters to rekindle the heart.'],
- ['Eye of the storm','The Dust Devil stands between the travelers and the sky. Only the light they gathered together can break the storm.','Gather storm gems and face the Dust Devil.']
+ ['The last golden spore','Shiitake wakes to the sound of a collapsing grove. A shadow has trapped three sprouts. Fight through its guards and save the last survivors before the sanctuary falls.','Rescue the three sprouts.'],
+ ['Hold the line','Luna reaches the nursery with the surviving spores. The shadows are closing in, and the nursery is the only shelter for the survivors. Hold the line until the light returns.','Defend the nursery through three waves.'],
+ ['The moonlight signal','A signal from Luna breaks through the darkness. She has found the path to the Heart but cannot outrun the shadows alone. Find her and fight a way out together.','Escort Luna through the ambush.'],
+ ['Heart of the mycelium','The Sun King has guarded the Heart for generations. Its three corrupted guardians now stand against him. Break their hold and reclaim the power of the network.','Defeat the guardians.'],
+ ['Eye of the storm','The Dust Devil rises over the last sanctuary. Shiitake, Luna and the Sun King have brought the light this far. The storm changes its attack as it weakens; fight back and finish it.','Defeat the Dust Devil.']
 ];
 memory.campaign=memory.campaign&&Number.isInteger(memory.campaign.chapter)&&memory.campaign.chapter>=0&&memory.campaign.chapter<=5?memory.campaign:{chapter:0,total:0};
 memory.campaign.total=Number.isFinite(memory.campaign.total)&&memory.campaign.total>=0?memory.campaign.total:0;
@@ -122,16 +127,16 @@ function startAdventure(){
  if(memory.campaign.chapter>=5)return storyEnding();
  hidePanel();campaignActive=true;state='adventure';G=null;
  $('home').hidden=$('atlas').hidden=canvas.hidden=$('hud').hidden=$('expand').hidden=true;$('pause').hidden=false;syncTouch();
- storyBeat=0;storyNext=0;enableAudio();
+ storyBeat=0;storyNext=0;enableAudio();audioMode(memory.campaign.chapter===4?'boss':'story');
  SporeAdventure.start(memory.campaign.chapter,{
   tick(i){storyMusic(i)},
-  finish(s){state='adventure-over';$('pause').hidden=true;
+  finish(s){audioMode('off');state='adventure-over';$('pause').hidden=true;
    if(s.won){storyCheckpoint({i:s.i,base:memory.campaign.total,score:s.score},true);chime([523,659,784,1047]);haptic('win')}
    else haptic('hit');
    panel(s.won?'Chapter complete':'Try again','<p>'+(s.won?'The network grows stronger. '+fmt(s.score)+' adventure points earned.':'Retry without losing earlier progress.')+'</p>'+button(s.won?'storynext':'storylaunch',s.won?(s.i===4?'Epilogue':'Next chapter'):'Retry chapter')+button('story','Save & exit','plain'),'THE MYCELIUM CHRONICLES');
   },
-  error(){state='error';panel('Adventure unavailable','<p>Some original artwork could not load.</p>'+button('storylaunch','Try again')+button('story','Back','plain'))},
-  feedback(ok){if(ok){haptic('pick');chime([660,880,1175],.055)}else tone(240,.09,'triangle',.10)}
+  error(){audioMode('off');state='error';panel('Adventure unavailable','<p>Some original artwork could not load.</p>'+button('storylaunch','Try again')+button('story','Back','plain'))},
+  feedback(ok,kind){if(kind==='dash'){haptic('jump');tone(180,.18,'triangle',.28,0,840)}else if(kind==='attack'){haptic(ok?'hit':'pick');tone(ok?125:220,.18,'triangle',.42,0,55)}else if(ok){haptic('pick');chime([660,880,1175],.055)}else tone(240,.09,'triangle',.10)}
  });
 }
 function storyChapter(){
@@ -156,7 +161,7 @@ function panel(title,body,tag='',canClose=false){
 }
 function hidePanel(){$('overlay').hidden=true;$('box').innerHTML='';syncTouch()}
 function home(){
- if(typeof SporeAdventure!=='undefined')SporeAdventure.stop();campaignActive=false;hidePanel();$('atlas').hidden=true;state='home';$('home').hidden=false;$('hud').hidden=canvas.hidden=$('pause').hidden=true;$('expand').hidden=!full;G=null;syncTouch()
+ audioMode('off');if(typeof SporeAdventure!=='undefined')SporeAdventure.stop();campaignActive=false;hidePanel();$('atlas').hidden=true;state='home';$('home').hidden=false;$('hud').hidden=canvas.hidden=$('pause').hidden=true;$('expand').hidden=!full;G=null;syncTouch()
 }
 let selection=0;
 const positions=[[15,67],[31,40],[51,67],[67,35],[88,53]];
@@ -175,6 +180,7 @@ function closet(){
 }
 window.addEventListener('resize',()=>{if(state==='map'&&$('overlay').hidden)worldMap()});
 function pause(){
+ if(state==='adventure'||state==='run'||state==='start')audioMode('off');
  if(state==='adventure'){SporeAdventure.pause();origin=state;state='pause';panel('Paused','<p>Progress is saved after each chapter.</p>'+button('resume','Resume')+button('storylaunch','Restart chapter','plain')+button('story','Save & exit','plain'),'STORY MODE');return}
  if(state!=='run'&&state!=='start')return;
  tap=null;origin=state;state='pause';
@@ -207,7 +213,7 @@ function action(a){
  case 'close':hidePanel();focusReturn?.focus();break;
  case 'play':campaignActive=false;start(memory.won.every(Boolean)?0:memory.won.indexOf(false));break;
  case 'pause':pause();break;
- case 'resume':hidePanel();state=origin;syncTouch();if(state==='adventure'){SporeAdventure.resume();break}last=performance.now();schedule();break;
+ case 'resume':hidePanel();state=origin;syncTouch();if(state==='adventure'){audioMode(memory.campaign.chapter===4?'boss':'story');SporeAdventure.resume();break}audioMode(G?.i===4?'boss':'arcade');last=performance.now();schedule();break;
  case 'retry':start(G.i,G.base);break;
  case 'next':start(G.i+1,G.base+G.score);break;
  case 'again':start(0);break;
@@ -247,7 +253,7 @@ async function start(i,base=0){
  if(state==='load')return;state='load';hidePanel();
  panel('Getting ready','<p>Loading the trail…</p>');
  try{await loadRoute(i)}catch{state='error';panel('Trail unavailable','<p>Some game art could not load.</p>'+button(campaignActive?'storylaunch':'launch','Try again')+button('home','Title screen','plain'));selection=i;return}
- hidePanel();tap=null;
+ hidePanel();tap=null;enableAudio();audioMode(i===4?'boss':'arcade');
  let list=makeCourse(i);selection=i;$('atlas').hidden=true;
  G={i,base,list,len:list.at(-1).z,goal:goals[i],score:0,chain:0,hits:0,air:false,launchHeight:0,bolts:[],pops:[],anger:0,harvest:0,hp:3,z:0,x:0,lane:0,tilt:0,jump:0,inv:0,flash:0,power:0,rush:0,age:0,speed:[10.8,12.6,14.5,15.8,16.8][i],dust:[],cue:'',cueTime:0,shake:0,tick:-1,trail:0};
  $('home').hidden=$('expand').hidden=true;canvas.hidden=$('hud').hidden=$('pause').hidden=false;
@@ -262,7 +268,7 @@ function hud(){
  $('power').textContent=G.rush>0?'RUSH':G.power+'/10';
 }
 function finish(win){
- state='over';const g=G,old=memory.best;
+ audioMode('off');state='over';const g=G,old=memory.best;
  const prior=starCount(),rating=win?1+Number(g.hits===0)+Number(g.harvest>=g.goal+3):0;
  if(win){g.score+=g.hp*150;memory.won[g.i]=true;memory.stars[g.i]=Math.max(memory.stars[g.i],rating)}
  let unlocked=cost.findIndex(c=>prior<c&&starCount()>=c);haptic(win?'win':'hit');
@@ -666,5 +672,5 @@ function effects(){
 if(typeof SporeAdventure!=='undefined')SporeAdventure.bind();
 // Read-only diagnostics enabled only on the browser QA URL. No user data is exported.
 if(/[?&]qa=1(?:&|$)/.test(window.location?.search||'')){
- Object.defineProperty(window,'sporeRunQA',{value:Object.freeze({snapshot:()=>({state,backend:rendererBackend,route:G?.i,position:G?.z,chapter:memory.campaign.chapter,quality,canvas:[canvas.width,canvas.height],adventure:typeof SporeAdventure!=='undefined'?SporeAdventure.snapshot():null,audioState:audio?.state||'not-started',muted:!!memory.mute})})});
+ Object.defineProperty(window,'sporeRunQA',{value:Object.freeze({snapshot:()=>({state,backend:rendererBackend,route:G?.i,position:G?.z,chapter:memory.campaign.chapter,quality,canvas:[canvas.width,canvas.height],adventure:typeof SporeAdventure!=='undefined'?SporeAdventure.snapshot():null,audioState:nativeAudio?'native':audio?.state||'not-started',muted:!!memory.mute})})});
 }

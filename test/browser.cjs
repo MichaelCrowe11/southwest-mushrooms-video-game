@@ -40,8 +40,11 @@ const server=createServer(async(req,res)=>{
     const still=await page.evaluate(()=>window.sporeRunQA.snapshot().adventure);
     await page.waitForTimeout(350);
     assert.equal((await page.evaluate(()=>window.sporeRunQA.snapshot().adventure)).y,still.y);
-    await page.keyboard.down('ArrowUp');await page.waitForTimeout(350);await page.keyboard.up('ArrowUp');
-    await page.waitForFunction(y=>window.sporeRunQA.snapshot().adventure.y<y-.02,still.y);
+    const pad=await page.locator('#adventureJoystick').boundingBox();assert.ok(pad);
+    await page.mouse.move(pad.x+pad.width/2,pad.y+pad.height/2);await page.mouse.down();
+    await page.mouse.move(pad.x+pad.width/2,pad.y+pad.height*.16);
+    try{await page.waitForFunction(y=>window.sporeRunQA.snapshot().adventure.y<y-.02,still.y,{timeout:15000})}finally{await page.mouse.up()}
+    await page.getByRole('button',{name:'Attack',exact:true}).click();
     await page.screenshot({path:path.join(output,name+'-'+mode+'-adventure.png')});
     await page.getByRole('button',{name:'Pause',exact:true}).click();
     await page.getByRole('button',{name:'Save & exit'}).click();

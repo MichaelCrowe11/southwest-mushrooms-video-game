@@ -26,3 +26,6 @@ Story mode is now a separate free-movement 2D adventure prototype with rescue, r
 
 ## Multiplatform development
 See MULTIPLATFORM_ROADMAP.md. Android now has a candidate offline WebView project targeting API 36, and engine3d/ contains a separate native Godot proof of concept. CI validates prototypes; no Android/PC/VR/console release is published. The iOS workflow uploads without automatic external beta review.
+
+## Gameplay quality reset
+Build 5 feedback: audio, controls and objectives not acceptable for commercial release. Candidate adds a separate native AVAudioPlayer path for iOS (original synthesized placeholder music, device hearing still must be confirmed), an analog thumbstick, distinct attack/dodge/interact, guarded rescues, defense waves, companion combat, guardian hunt and a two-phase boss. No promotion until regression tests and physical-device evaluation.
