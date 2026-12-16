@@ -12,6 +12,8 @@ workflows:
           node --check dist/game.js
           node --check dist/terrain-gpu.js
           node test/play.cjs
+          node --check dist/adventure.js
+          node test/adventure.cjs
       - name: Run Chromium visual smoke test
         script: |
           set -euo pipefail
@@ -62,6 +64,7 @@ workflows:
           grep -E '^Payload/[^/]+.app/dist/index.html$' build/files.txt
           grep -E '^Payload/[^/]+.app/dist/boss.webp$' build/files.txt
           grep -E '^Payload/[^/]+.app/dist/terrain-gpu.js$' build/files.txt
+          grep -E '^Payload/[^/]+.app/dist/adventure.js$' build/files.txt
           grep -E '^Payload/[^/]+.app/PrivacyInfo.xcprivacy$' build/files.txt
     artifacts:
       - build/ios/ipa/*.ipa

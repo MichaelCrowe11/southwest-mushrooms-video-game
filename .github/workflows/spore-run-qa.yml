@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --check dist/game.js && node --check dist/terrain-gpu.js && node test/play.cjs
+      - run: node --check dist/game.js && node --check dist/terrain-gpu.js && node test/play.cjs && node --check dist/adventure.js && node test/adventure.cjs
       - run: npm install --no-save --no-package-lock playwright@1.52.0
       - run: npx playwright install --with-deps chromium
       - run: node test/browser.cjs

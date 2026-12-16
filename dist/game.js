@@ -99,11 +99,25 @@ function chapterScene(i){
  const cast=[['runner'],['luna'],['runner','luna'],['crown'],['runner','luna','crown']][i];
  return '<div class="chapter-scene" aria-hidden="true" style="--scene:url('+scene+'.webp)"><div class="chapter-sky"></div><div class="chapter-light"></div><div class="chapter-cast">'+cast.map((id,n)=>'<div class="chapter-actor" style="--sprite:url('+id+'.webp);--delay:'+(-n*.19)+'s"></div>').join('')+'</div></div>';
 }
+function startAdventure(){
+ if(memory.campaign.chapter>=5)return storyEnding();
+ hidePanel();campaignActive=true;state='adventure';G=null;
+ $('home').hidden=$('atlas').hidden=canvas.hidden=$('hud').hidden=$('expand').hidden=true;$('pause').hidden=false;syncTouch();
+ SporeAdventure.start(memory.campaign.chapter,{
+  finish(s){state='adventure-over';$('pause').hidden=true;
+   if(s.won){storyCheckpoint({i:s.i,base:memory.campaign.total,score:s.score},true);chime([523,659,784,1047]);haptic('win')}
+   else haptic('hit');
+   panel(s.won?'Chapter complete':'Try again','<p>'+(s.won?'The network grows stronger. '+fmt(s.score)+' adventure points earned.':'Retry without losing earlier progress.')+'</p>'+button(s.won?'storynext':'storylaunch',s.won?(s.i===4?'Epilogue':'Next chapter'):'Retry chapter')+button('story','Save & exit','plain'),'THE MYCELIUM CHRONICLES');
+  },
+  error(){state='error';panel('Adventure unavailable','<p>Some original artwork could not load.</p>'+button('storylaunch','Try again')+button('story','Back','plain'))},
+  feedback(ok){if(ok){haptic('pick');chime([660,880,1175],.055)}else tone(240,.09,'triangle',.10)}
+ });
+}
 function storyChapter(){
  home();campaignActive=true;
  const c=memory.campaign,i=c.chapter;
  if(i>=5)return storyEnding();
- const [name,description,objective]=chapters[i];
+ const [name,description]=chapters[i];const objective=SporeAdventure.missions[i].hint;
  panel(name,chapterScene(i)+'<p>'+description+'</p><p class="foot">'+objective+'</p>'+button('storylaunch','Begin chapter')+button('story','Save & exit','plain'),'CHAPTER '+(i+1)+' / 5');
 }
 function storyEnding(){
@@ -121,7 +135,7 @@ function panel(title,body,tag='',canClose=false){
 }
 function hidePanel(){$('overlay').hidden=true;$('box').innerHTML='';syncTouch()}
 function home(){
- campaignActive=false;hidePanel();$('atlas').hidden=true;state='home';$('home').hidden=false;$('hud').hidden=canvas.hidden=$('pause').hidden=true;$('expand').hidden=!full;G=null;syncTouch()
+ if(typeof SporeAdventure!=='undefined')SporeAdventure.stop();campaignActive=false;hidePanel();$('atlas').hidden=true;state='home';$('home').hidden=false;$('hud').hidden=canvas.hidden=$('pause').hidden=true;$('expand').hidden=!full;G=null;syncTouch()
 }
 let selection=0;
 const positions=[[15,67],[31,40],[51,67],[67,35],[88,53]];
@@ -140,6 +154,7 @@ function closet(){
 }
 window.addEventListener('resize',()=>{if(state==='map'&&$('overlay').hidden)worldMap()});
 function pause(){
+ if(state==='adventure'){SporeAdventure.pause();origin=state;state='pause';panel('Paused','<p>Progress is saved after each chapter.</p>'+button('resume','Resume')+button('storylaunch','Restart chapter','plain')+button('story','Save & exit','plain'),'STORY MODE');return}
  if(state!=='run'&&state!=='start')return;
  tap=null;origin=state;state='pause';
  panel('Paused','<p>'+sp[G.i]+' &nbsp; '+G.harvest+' / '+G.goal+'</p>'+button('resume','Resume')+button('retry','Restart route','plain')+button(campaignActive?'story':'home',campaignActive?'Save & exit':'Title screen','plain'),names[G.i])
@@ -157,7 +172,7 @@ function action(a){
  case 'storycontinue':storyChapter();break;
  case 'storyreset':panel('Restart story?','<p>Your arcade records and outfits will be kept. Only the story checkpoint is reset.</p>'+button('storynew','Restart story')+button('story','Cancel','plain'));break;
  case 'storynew':memory.campaign={chapter:0,total:0};save();storyChapter();break;
- case 'storylaunch':if(campaignActive&&memory.campaign.chapter<5)start(memory.campaign.chapter,memory.campaign.total);break;
+ case 'storylaunch':if(campaignActive&&memory.campaign.chapter<5)startAdventure();break;
  case 'storynext':storyChapter();break;
  case 'atlas':worldMap();break;
  case 'launch':campaignActive=false;start(selection);break;
@@ -171,7 +186,7 @@ function action(a){
  case 'close':hidePanel();focusReturn?.focus();break;
  case 'play':campaignActive=false;start(memory.won.every(Boolean)?0:memory.won.indexOf(false));break;
  case 'pause':pause();break;
- case 'resume':hidePanel();state=origin;syncTouch();last=performance.now();schedule();break;
+ case 'resume':hidePanel();state=origin;syncTouch();if(state==='adventure'){SporeAdventure.resume();break}last=performance.now();schedule();break;
  case 'retry':start(G.i,G.base);break;
  case 'next':start(G.i+1,G.base+G.score);break;
  case 'again':start(0);break;
@@ -262,6 +277,7 @@ document.addEventListener('keydown',e=>{
   if((k==='enter'||k===' ')&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();action('launch')}return
  }
  if(state==='home'){if((k==='enter'||k===' ')&&!e.repeat&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();action('play')}return}
+ if(state==='adventure'){if(k==='escape'||k==='p')pause();return}
  if(e.repeat)return;
  if(k==='escape'||k==='p'){action('pause');return}
  let d={arrowleft:-1,a:-1,arrowright:1,d:1,' ':0,arrowup:0,w:0}[k];
@@ -626,7 +642,8 @@ function effects(){
  ctx.globalAlpha=1
 }
 
+if(typeof SporeAdventure!=='undefined')SporeAdventure.bind();
 // Read-only diagnostics enabled only on the browser QA URL. No user data is exported.
 if(/[?&]qa=1(?:&|$)/.test(window.location?.search||'')){
- Object.defineProperty(window,'sporeRunQA',{value:Object.freeze({snapshot:()=>({state,backend:rendererBackend,route:G?.i,position:G?.z,chapter:memory.campaign.chapter,quality,canvas:[canvas.width,canvas.height]})})});
+ Object.defineProperty(window,'sporeRunQA',{value:Object.freeze({snapshot:()=>({state,backend:rendererBackend,route:G?.i,position:G?.z,chapter:memory.campaign.chapter,quality,canvas:[canvas.width,canvas.height],adventure:typeof SporeAdventure!=='undefined'?SporeAdventure.snapshot():null})})});
 }

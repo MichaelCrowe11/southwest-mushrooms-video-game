@@ -21,3 +21,5 @@ The app bundles dist as a folder resource. WKWebView loads only the local game a
 This branch adds standalone branding and a five-chapter narrative campaign with local checkpoints. Arcade mode and existing artwork remain. Cinematics and full 3D rendering are not included. Run simulator and physical-device validation before any public deployment. See APP_STORE.md and ENGINE_DEVELOPMENT.md.
 
 Browser visual QA: run the manual spore-run-browser Codemagic workflow. It captures story and gameplay in portrait and landscape using both WebGL2 and Canvas. The animated story interludes are live sprite animation, not rendered CGI films.
+
+Story mode is now a separate free-movement 2D adventure prototype with rescue, relay puzzles, escort and boss combat. Arcade remains a runner. Build 3 is the previous TestFlight baseline; this candidate needs browser and iPhone validation.

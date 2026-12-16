@@ -35,6 +35,17 @@ const server=createServer(async(req,res)=>{
     await page.locator('.chapter-actor').first().waitFor();
     await page.screenshot({path:path.join(output,name+'-'+mode+'-chapter.png')});
     await page.getByRole('button',{name:'Begin chapter'}).click();
+    await page.waitForFunction(()=>window.sporeRunQA.snapshot().state==='adventure'&&window.sporeRunQA.snapshot().adventure?.loaded);
+    const still=await page.evaluate(()=>window.sporeRunQA.snapshot().adventure);
+    await page.waitForTimeout(350);
+    assert.equal((await page.evaluate(()=>window.sporeRunQA.snapshot().adventure)).y,still.y);
+    await page.keyboard.down('ArrowUp');await page.waitForTimeout(350);await page.keyboard.up('ArrowUp');
+    await page.waitForFunction(y=>window.sporeRunQA.snapshot().adventure.y<y-.02,still.y);
+    await page.screenshot({path:path.join(output,name+'-'+mode+'-adventure.png')});
+    await page.getByRole('button',{name:'Pause',exact:true}).click();
+    await page.getByRole('button',{name:'Save & exit'}).click();
+    await page.getByRole('button',{name:'Back',exact:true}).click();
+    await page.getByRole('button',{name:'ARCADE',exact:true}).click();
     try {
       await page.waitForFunction(()=>window.sporeRunQA.snapshot().state==='run',{},{timeout:60000,polling:250});
     } catch(e) {
@@ -52,8 +63,7 @@ const server=createServer(async(req,res)=>{
     await page.getByRole('button',{name:'Pause',exact:true}).click();
     await page.getByRole('button',{name:'Resume',exact:true}).click();
     await page.getByRole('button',{name:'Pause',exact:true}).click();
-    await page.getByRole('button',{name:'Save & exit'}).click();
-    await page.getByRole('button',{name:'Back',exact:true}).click();
+    await page.getByRole('button',{name:'Title screen',exact:true}).click();
     await page.getByRole('button',{name:'World map',exact:true}).click();
     await page.getByRole('button',{name:'Dust Devil Gorge',exact:true}).click();
     await page.getByRole('button',{name:'Face boss',exact:true}).waitFor();
