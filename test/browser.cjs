@@ -36,6 +36,7 @@ const server=createServer(async(req,res)=>{
     await page.screenshot({path:path.join(output,name+'-'+mode+'-chapter.png')});
     await page.getByRole('button',{name:'Begin chapter'}).click();
     await page.waitForFunction(()=>window.sporeRunQA.snapshot().state==='adventure'&&window.sporeRunQA.snapshot().adventure?.loaded);
+    await page.waitForFunction(()=>window.sporeRunQA.snapshot().audioState==='running');
     const still=await page.evaluate(()=>window.sporeRunQA.snapshot().adventure);
     await page.waitForTimeout(350);
     assert.equal((await page.evaluate(()=>window.sporeRunQA.snapshot().adventure)).y,still.y);

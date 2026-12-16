@@ -39,10 +39,29 @@ for(let i=0;i<37;i++){
  const p=document.createElement('i'),r=Math.random()*5+1;
  p.style.cssText='left:'+Math.random()*97+'%;width:'+r+'px;height:'+r+'px;animation-duration:'+(7+Math.random()*13)+'s;animation-delay:-'+20*Math.random()+'s';$('pollen').append(p)
 }
-let audio,bus,beat=0,next=0;
+let audio,bus,beat=0,next=0,storyBeat=0,storyNext=0;
 function enableAudio(){
- if(!audio&&window.AudioContext)try{audio=new AudioContext();bus=audio.createGain();bus.connect(audio.destination)}catch{}
- if(audio){if(audio.state==='suspended')audio.resume().catch(()=>{});bus.gain.value=memory.mute?0:.48}
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if((!audio||audio.state==='closed')&&Audio)try{
+  audio=new Audio();bus=audio.createGain();bus.connect(audio.destination);
+  // Prime the audio graph within the first real user gesture.
+  const silent=audio.createBufferSource();silent.buffer=audio.createBuffer(1,1,22050);silent.connect(bus);silent.start();
+ }catch{}
+ if(audio&&bus){bus.gain.value=memory.mute?0:.48;if(!memory.mute&&audio.state!=='running')audio.resume().catch(()=>{})}
+}
+document.addEventListener('pointerdown',enableAudio,{capture:true,passive:true});
+document.addEventListener('touchend',enableAudio,{capture:true,passive:true});
+document.addEventListener('keydown',enableAudio,{capture:true});
+function storyMusic(i){
+ if(!audio||memory.mute||audio.state!=='running')return;
+ storyNext=Math.max(storyNext,audio.currentTime);
+ while(storyNext<audio.currentTime+.12){
+  const k=storyBeat%16,t=storyNext-audio.currentTime,root=[130.81,146.83,164.81,110,98][i]||130.81;
+  const tune=[0,7,12,14,12,7,5,3,0,7,12,15,14,10,7,3];
+  if(k%4===0){tone(root,.7,'sine',.13,t);tone(root*1.5,.65,'sine',.07,t)}
+  tone(root*2*2**(tune[k]/12),.42,'triangle',.052,t);
+  storyBeat++;storyNext+=i===4?.19:.34;
+ }
 }
 function tone(f,d=.15,type='sine',v=.12,delay=0,end=f){
  if(!audio||memory.mute||audio.state!=='running')return;
@@ -103,7 +122,9 @@ function startAdventure(){
  if(memory.campaign.chapter>=5)return storyEnding();
  hidePanel();campaignActive=true;state='adventure';G=null;
  $('home').hidden=$('atlas').hidden=canvas.hidden=$('hud').hidden=$('expand').hidden=true;$('pause').hidden=false;syncTouch();
+ storyBeat=0;storyNext=0;enableAudio();
  SporeAdventure.start(memory.campaign.chapter,{
+  tick(i){storyMusic(i)},
   finish(s){state='adventure-over';$('pause').hidden=true;
    if(s.won){storyCheckpoint({i:s.i,base:memory.campaign.total,score:s.score},true);chime([523,659,784,1047]);haptic('win')}
    else haptic('hit');
@@ -645,5 +666,5 @@ function effects(){
 if(typeof SporeAdventure!=='undefined')SporeAdventure.bind();
 // Read-only diagnostics enabled only on the browser QA URL. No user data is exported.
 if(/[?&]qa=1(?:&|$)/.test(window.location?.search||'')){
- Object.defineProperty(window,'sporeRunQA',{value:Object.freeze({snapshot:()=>({state,backend:rendererBackend,route:G?.i,position:G?.z,chapter:memory.campaign.chapter,quality,canvas:[canvas.width,canvas.height],adventure:typeof SporeAdventure!=='undefined'?SporeAdventure.snapshot():null})})});
+ Object.defineProperty(window,'sporeRunQA',{value:Object.freeze({snapshot:()=>({state,backend:rendererBackend,route:G?.i,position:G?.z,chapter:memory.campaign.chapter,quality,canvas:[canvas.width,canvas.height],adventure:typeof SporeAdventure!=='undefined'?SporeAdventure.snapshot():null,audioState:audio?.state||'not-started',muted:!!memory.mute})})});
 }

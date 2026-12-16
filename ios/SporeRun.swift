@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import UIKit
+import AVFoundation
 
 @main
 struct SporeRunApp: App {
@@ -20,8 +21,11 @@ struct GameView: UIViewRepresentable {
     func makeCoordinator() -> Bridge { Bridge() }
 
     func makeUIView(context: Context) -> WKWebView {
+        // Explicit game audio policy: respect the game's mute switch and mix with other apps.
+        context.coordinator.prepareAudio()
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.userContentController.add(context.coordinator, name: "impact")
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
@@ -37,6 +41,8 @@ struct GameView: UIViewRepresentable {
         if phase != .active {
             view.evaluateJavaScript("if (typeof pause === 'function') pause()",
                                     completionHandler: nil)
+        } else {
+            context.coordinator.prepareAudio()
         }
     }
 
@@ -53,6 +59,17 @@ struct GameView: UIViewRepresentable {
         private let jump = UIImpactFeedbackGenerator(style: .soft)
         private let hit = UIImpactFeedbackGenerator(style: .rigid)
         private let finish = UINotificationFeedbackGenerator()
+
+        func prepareAudio() {
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                try session.setActive(true)
+            } catch {
+                // A subsequent foreground transition or user gesture can recover audio.
+                NSLog("Spore Run audio session: %@", error.localizedDescription)
+            }
+        }
 
         func loadGame(in view: WKWebView) {
             guard let game else {

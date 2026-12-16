@@ -69,7 +69,7 @@ const SporeAdventure=(()=>{
  function hud(){$('adventureObjective').textContent=objective(current);$('adventureHearts').textContent='♥'.repeat(current.hp)+'♡'.repeat(3-current.hp);$('adventureNote').textContent=current.notice}
  function resize(){const c=$('adventureCanvas'),d=Math.min(devicePixelRatio||1,2);c.width=Math.max(1,Math.round(c.clientWidth*d));c.height=Math.max(1,Math.round(c.clientHeight*d))}
  function frame(now){if(!current||paused||!art)return;let x=0,y=0;for(const v of [...held.values(),...keys]){if(v==='left')x--;if(v==='right')x++;if(v==='up')y--;if(v==='down')y++}
-  update(current,Math.min(.05,Math.max(0,(now-last)/1000)),{x,y});last=now;hud();const c=$('adventureCanvas');draw(c.getContext('2d'),current,art,c.width,c.height);
+  update(current,Math.min(.05,Math.max(0,(now-last)/1000)),{x,y});last=now;cb.tick?.(current.i);hud();const c=$('adventureCanvas');draw(c.getContext('2d'),current,art,c.width,c.height);
   if(current.won||current.lost){paused=true;clear();cb.finish(current);return}raf=requestAnimationFrame(frame)
  }
  async function start(i,callbacks){stop();const mine=token;cb=callbacks;current=create(i);$('adventure').hidden=false;$('adventureTitle').textContent=current.m.title;hud();resize();
