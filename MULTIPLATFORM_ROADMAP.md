@@ -19,3 +19,6 @@ Keep iOS Build 3 intact. Current 2D adventure and arcade share dist/; Android pa
 - Xbox: https://developer.microsoft.com/en-us/games/
 - PlayStation: https://partners.playstation.net/
 - Nintendo: https://developer.nintendo.com/
+
+## Current engineering iteration
+Initial Godot world and relay completion smoke test passed. Android SDK tool setup was missing on CI; explicit SDK setup is now configured. Desktop export presets, controller combat and health/retry behavior added; automated tests and packages must pass before promotion.

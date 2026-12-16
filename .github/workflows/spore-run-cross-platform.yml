@@ -19,7 +19,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - run: sdkmanager --list_installed
       - run: gradle -p android :app:assembleDebug :app:bundleRelease
       - run: |
           unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep 'assets/adventure.js'
@@ -33,7 +36,7 @@ jobs:
           if-no-files-found: error
   godot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -45,7 +48,25 @@ jobs:
           cp dist/runner-icon.webp engine3d/art/runner-icon.webp
           /tmp/godot/Godot_v4.5.1-stable_linux.x86_64 --headless --path engine3d --editor --import --quit
           timeout 90 /tmp/godot/Godot_v4.5.1-stable_linux.x86_64 --headless --path engine3d -- --smoke | tee /tmp/spore-3d-test.log
-          grep -F 'all three relays and exit: true' /tmp/spore-3d-test.log
+          grep -F 'combat, locked exit, all three relays and exit: true' /tmp/spore-3d-test.log
+      - name: Export desktop prototypes
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_export_templates.tpz -o /tmp/godot-templates.tpz
+          dest="$HOME/.local/share/godot/export_templates/4.5.1.stable"
+          mkdir -p "$dest" "$PWD/build/desktop/linux" "$PWD/build/desktop/windows"
+          unzip -j /tmp/godot-templates.tpz 'templates/linux_release.x86_64' 'templates/windows_release_x86_64.exe' -d "$dest"
+          godot=/tmp/godot/Godot_v4.5.1-stable_linux.x86_64
+          "$godot" --headless --path engine3d --export-release "Linux" "$PWD/build/desktop/linux/SporeRun.x86_64"
+          "$godot" --headless --path engine3d --export-release "Windows" "$PWD/build/desktop/windows/SporeRun.exe"
+          chmod +x build/desktop/linux/SporeRun.x86_64
+          timeout 90 build/desktop/linux/SporeRun.x86_64 --headless -- --smoke | tee /tmp/spore-desktop-test.log
+          grep -F 'combat, locked exit, all three relays and exit: true' /tmp/spore-desktop-test.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-desktop-prototypes
+          path: build/desktop/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
