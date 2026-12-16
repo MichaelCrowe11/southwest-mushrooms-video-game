@@ -23,3 +23,6 @@ This branch adds standalone branding and a five-chapter narrative campaign with 
 Browser visual QA: run the manual spore-run-browser Codemagic workflow. It captures story and gameplay in portrait and landscape using both WebGL2 and Canvas. The animated story interludes are live sprite animation, not rendered CGI films.
 
 Story mode is now a separate free-movement 2D adventure prototype with rescue, relay puzzles, escort and boss combat. Arcade remains a runner. Build 3 is the previous TestFlight baseline; this candidate needs browser and iPhone validation.
+
+## Multiplatform development
+See MULTIPLATFORM_ROADMAP.md. Android now has a candidate offline WebView project targeting API 36, and engine3d/ contains a separate native Godot proof of concept. CI validates prototypes; no Android/PC/VR/console release is published. The iOS workflow uploads without automatic external beta review.

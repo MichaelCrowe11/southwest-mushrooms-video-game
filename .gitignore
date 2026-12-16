@@ -6,3 +6,9 @@ DerivedData/
 *.mobileprovision
 *.p12
 .env
+
+android/.gradle/
+android/app/build/
+android/local.properties
+engine3d/.godot/
+engine3d/art/
