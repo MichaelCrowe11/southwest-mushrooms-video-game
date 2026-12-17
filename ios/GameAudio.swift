@@ -11,6 +11,7 @@ final class GameAudio {
     private var mode = "off"
     private var muted = false
     private var foreground = true
+    var status: [String: Any] { ["mode": mode, "playing": music?.isPlaying ?? false, "muted": muted, "foreground": foreground, "outputs": AVAudioSession.sharedInstance().currentRoute.outputs.map { $0.portType.rawValue }] }
 
     func prepare() {
         do {

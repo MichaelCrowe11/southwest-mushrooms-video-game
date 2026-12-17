@@ -43,6 +43,8 @@ let audio,bus,beat=0,next=0,storyBeat=0,storyNext=0;
 const nativeAudio=window.webkit?.messageHandlers?.gameAudio;
 let nativeMode='off',nativeMuted=null;
 function audioMode(value){nativeMode=value;nativeAudio?.postMessage({command:'mode',value})}
+let nativeAudioStatus=null;
+window.sporeNativeAudioStatus=value=>{nativeAudioStatus=value};
 function enableAudio(){
  if(nativeAudio){if(nativeMuted!==!!memory.mute){nativeMuted=!!memory.mute;nativeAudio.postMessage({command:'mute',value:nativeMuted})}return}
  const Audio=window.AudioContext||window.webkitAudioContext;
@@ -167,13 +169,14 @@ let selection=0;
 const positions=[[15,67],[31,40],[51,67],[67,35],[88,53]];
 function worldMap(i=selection){
  home();state='map';selection=i;$('home').hidden=true;$('atlas').hidden=false;
- const pins=numbered=>names.map((title,n)=>'<button aria-label="'+title+'" aria-pressed="'+(i===n)+'" data-a="pin'+n+'" style="left:'+positions[n][0]+'%;top:'+positions[n][1]+'%">'+(n+1)+(numbered?'<span class="route-label">'+title+'</span>':stars(memory.stars[n]))+'</button>').join('');
- $('pins').innerHTML=pins(false);$('choices').innerHTML=pins(true);
+ const pins=names.map((title,n)=>'<span aria-hidden="true" class="map-marker'+(i===n?' selected':'')+'" style="left:'+positions[n][0]+'%;top:'+positions[n][1]+'%">'+(n+1)+'</span>').join('');
+ $('pins').innerHTML=pins;
+ $('choices').innerHTML=names.map((title,n)=>'<button type="button" aria-label="'+title+'" aria-pressed="'+(i===n)+'" data-a="pin'+n+'"><span class="route-number">'+(n+1)+'</span><span class="route-label">'+title+'</span></button>').join('');
  $('vista').style.backgroundPosition=matchMedia('(max-aspect-ratio:7/5)').matches?positions[i][0]+'% center':'50% 50%';
  $('tally').innerHTML=svg('star')+starCount()+'/15';
  $('levelname').textContent=names[i];$('target').src=targetFile(i);
  $('objective').textContent=i===4?'Catch 10 gems to stop the Dust Devil.':'Collect '+goals[i]+' × '+sp[i]+'  •  '+(memory.scores[i]?'Best '+fmt(memory.scores[i]):['Easy','Normal','Fast','Expert'][i]);
- $('launch').textContent=i===4?'Face boss':'Start run'
+ $('launch').textContent=i===4?'Face boss':'Start run';$('launch').setAttribute('aria-label',i===4?'Face boss':'Start run')
 }
 function closet(){
  panel('Outfits','<div class="outfits">'+skins.map((id,n)=>'<button data-a="wear'+n+'" aria-pressed="'+(n===memory.skin)+'"><img alt="" src="'+id+'-icon.webp">'+labels[n]+'<small>'+(memory.skin===n?'Equipped':starCount()<cost[n]?cost[n]+' stars':'Equip')+'</small></button>').join('')+'</div><p id="perk">Earn a star for each goal</p><p class="foot">Fill the order, finish without a hit, and collect three extra targets. Your best rating on each route counts.</p>'+button('close','Done'),starCount()+' of 15 stars',true)
@@ -672,5 +675,5 @@ function effects(){
 if(typeof SporeAdventure!=='undefined')SporeAdventure.bind();
 // Read-only diagnostics enabled only on the browser QA URL. No user data is exported.
 if(/[?&]qa=1(?:&|$)/.test(window.location?.search||'')){
- Object.defineProperty(window,'sporeRunQA',{value:Object.freeze({snapshot:()=>({state,backend:rendererBackend,route:G?.i,position:G?.z,chapter:memory.campaign.chapter,quality,canvas:[canvas.width,canvas.height],adventure:typeof SporeAdventure!=='undefined'?SporeAdventure.snapshot():null,audioState:nativeAudio?'native':audio?.state||'not-started',muted:!!memory.mute})})});
+ Object.defineProperty(window,'sporeRunQA',{value:Object.freeze({snapshot:()=>({state,backend:rendererBackend,route:G?.i,position:G?.z,chapter:memory.campaign.chapter,quality,canvas:[canvas.width,canvas.height],adventure:typeof SporeAdventure!=='undefined'?SporeAdventure.snapshot():null,audioState:nativeAudio?'native':audio?.state||'not-started',nativeAudioStatus,muted:!!memory.mute})})});
 }

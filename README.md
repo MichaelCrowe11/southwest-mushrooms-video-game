@@ -29,3 +29,5 @@ See MULTIPLATFORM_ROADMAP.md. Android now has a candidate offline WebView projec
 
 ## Gameplay quality reset
 Build 5 feedback: audio, controls and objectives not acceptable for commercial release. Candidate adds a separate native AVAudioPlayer path for iOS (original synthesized placeholder music, device hearing still must be confirmed), an analog thumbstick, distinct attack/dodge/interact, guarded rescues, defense waves, companion combat, guardian hunt and a two-phase boss. No promotion until regression tests and physical-device evaluation.
+
+Navigation correction: world-map artwork is decorative, route buttons are always exposed in a single responsive selector. Native audio reports playback and output route state to the local QA snapshot; a positive playback state is not proof of audible output on hardware. Build 6 is a private evaluation candidate, not a public launch.

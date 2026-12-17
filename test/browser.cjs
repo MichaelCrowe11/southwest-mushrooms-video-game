@@ -69,6 +69,8 @@ const server=createServer(async(req,res)=>{
     await page.getByRole('button',{name:'Pause',exact:true}).click();
     await page.getByRole('button',{name:'Title screen',exact:true}).click();
     await page.getByRole('button',{name:'World map',exact:true}).click();
+    await page.getByRole('button',{name:'Sonoran Sunrise',exact:true}).click();
+    await page.getByRole('button',{name:'Start run',exact:true}).waitFor();
     await page.getByRole('button',{name:'Dust Devil Gorge',exact:true}).click();
     await page.getByRole('button',{name:'Face boss',exact:true}).waitFor();
     assert.deepEqual(errors,[]);

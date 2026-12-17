@@ -19,6 +19,8 @@ final class SporeRunUITests: XCTestCase {
         chapter.tap()
         XCTAssertTrue(app.buttons["Movement joystick"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Attack"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Dodge"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Interact"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
     }
 
@@ -39,7 +41,9 @@ final class SporeRunUITests: XCTestCase {
             add(screenshot)
         }
         tap("World map")
-        XCTAssertTrue(app.buttons["Start run"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Sonoran Sunrise"].waitForExistence(timeout: 20), app.debugDescription)
+        tap("Sonoran Sunrise")
+        XCTAssertTrue(app.buttons["Start run"].waitForExistence(timeout: 20), app.debugDescription)
         capture("World map")
         tap("Start run")
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
@@ -48,15 +52,7 @@ final class SporeRunUITests: XCTestCase {
         tap("Pause")
         tap("Title screen")
         tap("World map")
-        // WKWebView may expose the visible text as well as the ARIA label.
-        let boss = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Dust Devil Gorge")).firstMatch
-        if boss.waitForExistence(timeout: 8) {
-            boss.tap()
-        } else {
-            let numeric = app.buttons["5"].firstMatch
-            XCTAssertTrue(numeric.waitForExistence(timeout: 8), app.debugDescription)
-            numeric.tap()
-        }
+        tap("Dust Devil Gorge")
         tap("Face boss")
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10))
         sleep(3)

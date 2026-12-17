@@ -103,6 +103,11 @@ struct GameView: UIViewRepresentable {
                   message.frameInfo.request.url?.isFileURL == true else { return }
             if message.name == "gameAudio", let body = message.body as? [String: Any] {
                 audio.receive(body)
+                if let command = body["command"] as? String, command != "tone",
+                   let data = try? JSONSerialization.data(withJSONObject: audio.status),
+                   let json = String(data: data, encoding: .utf8) {
+                    message.webView?.evaluateJavaScript("window.sporeNativeAudioStatus?.(" + json + ")", completionHandler: nil)
+                }
                 return
             }
             guard message.name == "impact", let event = message.body as? String else { return }
