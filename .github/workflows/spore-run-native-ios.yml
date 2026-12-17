@@ -1,0 +1,20 @@
+name: Native 3D iOS export
+on:
+  push:
+    branches: [spore-run-engine]
+    paths: ['engine3d/**','ci/godot_ios_export.sh','.github/workflows/spore-run-native-ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ci/godot_ios_export.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-ios-xcode-project
+          path: build/godot-ios/
+          if-no-files-found: error

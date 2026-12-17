@@ -22,3 +22,6 @@ Keep iOS Build 3 intact. Current 2D adventure and arcade share dist/; Android pa
 
 ## Current engineering iteration
 Initial Godot world and relay completion smoke test passed. Android SDK tool setup was missing on CI; explicit SDK setup is now configured. Desktop export presets, controller combat and health/retry behavior added; automated tests and packages must pass before promotion.
+
+## Native 3D pivot
+Build 6 feedback confirms the 2D title does not meet the experience goal. Stop promoting 2D revisions as the main game. Native 3D connected world, physical movement/collision, third-person camera, interactive map, waypoint beacon, quest gating, XP and combat progression are the next private candidate. Temporary nonhuman procedural models are not approved art. iOS native export must pass before signed distribution; visual and device QA remain mandatory.

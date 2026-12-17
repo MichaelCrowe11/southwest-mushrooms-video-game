@@ -48,7 +48,7 @@ jobs:
           cp dist/runner-icon.webp engine3d/art/runner-icon.webp
           /tmp/godot/Godot_v4.5.1-stable_linux.x86_64 --headless --path engine3d --editor --import --quit
           timeout 90 /tmp/godot/Godot_v4.5.1-stable_linux.x86_64 --headless --path engine3d -- --smoke | tee /tmp/spore-3d-test.log
-          grep -F 'combat, locked exit, all three relays and exit: true' /tmp/spore-3d-test.log
+          grep -F 'native 3D map waypoint, quest gates, combat, progression, final boss: true' /tmp/spore-3d-test.log
       - name: Export desktop prototypes
         run: |
           set -euo pipefail
@@ -61,7 +61,7 @@ jobs:
           "$godot" --headless --path engine3d --export-release "Windows" "$PWD/build/desktop/windows/SporeRun.exe"
           chmod +x build/desktop/linux/SporeRun.x86_64
           timeout 90 build/desktop/linux/SporeRun.x86_64 --headless -- --smoke | tee /tmp/spore-desktop-test.log
-          grep -F 'combat, locked exit, all three relays and exit: true' /tmp/spore-desktop-test.log
+          grep -F 'native 3D map waypoint, quest gates, combat, progression, final boss: true' /tmp/spore-desktop-test.log
       - uses: actions/upload-artifact@v4
         with:
           name: native-desktop-prototypes

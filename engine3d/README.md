@@ -1,7 +1,2 @@
-# Native 3D feasibility slice
-Godot 4.5.1, Compatibility renderer. This is a separate playable engineering prototype, not the shipping iOS title or a finished console game.
-From repository root: mkdir -p engine3d/art && cp dist/runner-icon.webp engine3d/art/runner-icon.webp
-Open engine3d/project.godot in Godot and run. WASD or gamepad left stick, E or A to activate three relays and reach the far exit.
-Original character art is a billboard placeholder. Replace only with approved rigged fungal models following the original cover design bible; procedural environment geometry is temporary. No claims of mobile/VR/console certification.
-
-Combat prototype: press Space or controller X for Spore Pulse; shadows pursue you, hearts are limited, and the exit remains locked until the three relays are restored. R or gamepad A retries after defeat. CI also attempts Windows and Linux desktop exports; these are engineering builds, not store-ready releases.
+# Spore Run — native 3D exploration candidate
+Godot 4.5.1 Compatibility renderer, real native 3D geometry and collision. Explore a connected 76 x 76 unit world from a third-person orbit camera; Dawn Refuge, Moonwood, Crystal Basin and the Heart. Speak to Luna, rescue the scout, fight the guardian, level up and confront the storm. M or MAP opens the interactive world map; choose a region to set an in-world beacon. WASD / left stick or touch joystick moves; right mouse drag / right stick or touch drag rotates camera. E / USE interacts; Space / ATTACK strikes; Shift / DODGE evades; J / JUMP jumps. This is an engineering vertical slice using procedural placeholder geometry and a synthesized original placeholder soundtrack, not production art. Native iOS export is a separate unsigned-project build gate. Preserve existing 2D TestFlight builds. No live publication.

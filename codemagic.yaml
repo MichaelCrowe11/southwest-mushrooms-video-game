@@ -74,3 +74,33 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+
+  spore-run-native-3d-testflight:
+    name: Spore Run native 3D signed TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    integrations:
+      app_store_connect: crowe_app_store_connect
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.crowelogic.sporerun
+    scripts:
+      - name: Export Godot native iOS project
+        script: bash ci/godot_ios_export.sh
+      - name: Sign and package native iOS candidate
+        script: |
+          set -euo pipefail
+          xcode-project use-profiles
+          xcode-project build-ipa --project build/godot-ios/SporeRun.xcodeproj --scheme SporeRun
+          find build -name '*.ipa' -type f
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/godot-ios/**/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
