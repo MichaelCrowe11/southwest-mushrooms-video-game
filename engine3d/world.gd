@@ -333,6 +333,8 @@ func toggle_map() -> void:
 	else:
 		touch_axis=Vector2.ZERO
 		touch_id=-1
+		look_id=-1
+		knob.position=Vector2(47,47)
 		map.show()
 		map.queue_redraw()
 
@@ -400,7 +402,7 @@ func make_wave(freq:float,duration:float,loop:bool) -> AudioStreamWAV:
 		var t := float(i)/rate
 		var v := sin(TAU*freq*t)*0.45
 		if loop:
-			var note := [0,7,12,3,5,10,7,3][int(t/0.5)%8]
+			var note: int = [0,7,12,3,5,10,7,3][int(t/0.5)%8]
 			v=sin(TAU*freq*t)*0.22+sin(TAU*freq*2.0*pow(2.0,float(note)/12.0)*t)*0.18
 			v*=minf(1.0,minf(t/0.03,(duration-t)/0.03))
 		else:
@@ -439,6 +441,7 @@ func strike() -> void:
 		if active(e) and hero.position.distance_to(e.node.position)<(4.2 if e.kind=="storm" else 3.1):
 			e.hp=maxi(0,e.hp-(2 if level>=2 else 1))
 			e.wind=0.0
+			e.warning.hide()
 			e.recover=0.5
 			if e.hp==0:
 				e.node.hide()
@@ -468,7 +471,7 @@ func interact() -> void:
 		health=5
 		energy=3
 		notice="Luna: Find our scout in Moonwood. Break the Crystal Guardian."
-	elif hero.position.distance_to(scout.position)<3.5:
+	elif not scout_saved and hero.position.distance_to(scout.position)<3.5:
 		if not story_started:
 			notice="Speak to Luna at Dawn Refuge first."
 		elif enemies[0].hp+enemies[1].hp>0:
@@ -635,6 +638,15 @@ func smoke() -> void:
 	hero.position=scout.position
 	interact()
 	ok=ok and scout_saved and guardian_defeated and level>=2
+	var earned:=xp
+	interact()
+	ok=ok and xp==earned
+	set_stick(joystick.get_global_rect().get_center()+Vector2(50,0))
+	look_id=7
+	toggle_map()
+	ok=ok and map.visible and touch_axis==Vector2.ZERO and look_id==-1 and knob.position==Vector2(47,47)
+	select_waypoint(3)
+	ok=ok and not map.visible and waypoint==3
 	hero.position=enemies[4].node.position
 	while enemies[4].hp>0:
 		cooldown=0
@@ -642,3 +654,4 @@ func smoke() -> void:
 	ok=ok and complete
 	print("native 3D map waypoint, quest gates, combat, progression, final boss: ",ok)
 	get_tree().quit(0 if ok else 1)
+
