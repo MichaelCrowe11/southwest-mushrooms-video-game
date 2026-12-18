@@ -1,0 +1,7 @@
+Binaries/
+Saved/
+Intermediate/
+DerivedDataCache/
+.vs/
+*.sln
+*.xcworkspace/
