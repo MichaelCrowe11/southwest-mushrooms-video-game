@@ -224,7 +224,19 @@ function action(a){
  case 'home':home();break
  }
 }
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(b&&(!$('overlay').hidden&&!b.closest('#box')))return;if(b?.dataset.a)action(b.dataset.a)});
+// WKWebView can drop the synthesized click on the first tap after launch.
+// Accept a completed primary touch inside the map button. Keep keyboard,
+// VoiceOver and mouse activation on the normal click path.
+$('home').addEventListener('pointerup',e=>{
+ if(e.pointerType!=='touch'||!e.isPrimary||state!=='home'||!$('overlay').hidden)return;
+ const button=e.target.closest('button[data-a="atlas"]');
+ if(!button)return;
+ const rect=button.getBoundingClientRect();
+ if(e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom){
+  action('atlas');
+ }
+});
+document.addEventListener('click',e=>{let b=e.target.closest('button');if(b?.dataset.a==='atlas'&&state==='map')return;if(b&&(!$('overlay').hidden&&!b.closest('#box')))return;if(b?.dataset.a)action(b.dataset.a)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();audio?.suspend().catch(()=>{})}});
 window.addEventListener('blur',pause);
 function makeCourse(i){
