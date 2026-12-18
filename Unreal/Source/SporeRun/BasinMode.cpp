@@ -1,5 +1,8 @@
 #include "BasinMode.h"
 #include "Modules/ModuleManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "HAL/PlatformMisc.h"
 #include "Engine/World.h"
 #include "Engine/Canvas.h"
 #include "Engine/StaticMeshActor.h"
@@ -26,15 +29,32 @@ AStaticMeshActor* ABasinHUD::Shape(const TCHAR* Type,FVector P,FVector Scale,FLi
  Mesh->SetMobility(EComponentMobility::Movable);
  Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
  const FString Path=FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"),Type,Type);
- Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+ auto* Asset=LoadObject<UStaticMesh>(nullptr,*Path);
+ if(!Asset)UE_LOG(LogTemp,Fatal,TEXT("Missing cooked shape %s"),*Path);
+ Mesh->SetStaticMesh(Asset);
  if(auto* M=Mesh->CreateDynamicMaterialInstance(0))M->SetVectorParameterValue(TEXT("Color"),Color);
  if(Parent)A->AttachToActor(Parent,FAttachmentTransformRules::KeepRelativeTransform);
  Mesh->SetRelativeLocation(P);Mesh->SetRelativeScale3D(Scale);
  return A;
 }
 ABasinHUD::ABasinHUD(){PrimaryActorTick.bCanEverTick=true;PrimaryActorTick.bStartWithTickEnabled=true;}
+static const TCHAR* SlotName=TEXT("SporeJourneyV1");
+static const TCHAR* StageNames[]={
+ TEXT("Sonoran Sunrise"),TEXT("The Silent Basin"),TEXT("Below the Pumps"),
+ TEXT("The Grow Room"),TEXT("Moonlight Market"),TEXT("Glow Caverns"),
+ TEXT("Dust Devil Gorge"),TEXT("The Two Guardians"),TEXT("Basin restored")
+};
+void ABasinHUD::SaveProgress(){
+ auto* Save=NewObject<USporeCheckpoint>();
+ Save->Stage=Journey.stage;Save->Endings=Journey.endings;
+ SaveError=!UGameplayStatics::SaveGameToSlot(Save,SlotName,0);
+}
 void ABasinHUD::BeginPlay(){
  Super::BeginPlay();
+ if(UGameplayStatics::DoesSaveGameExist(SlotName,0)){
+  if(auto* Save=Cast<USporeCheckpoint>(UGameplayStatics::LoadGameFromSlot(SlotName,0)))
+   Journey.load(Save->Stage,Save->Endings);
+ }
  PlayerOwner->bAutoManageActiveCameraTarget=false;
  PlayerOwner->bShowMouseCursor=true;
  Lens=GetWorld()->SpawnActor<ACameraActor>();
@@ -79,7 +99,12 @@ void ABasinHUD::BeginPlay(){
   float A=i*PI/30;
   Shape(Ball,{100*cos(A),100*sin(A),0},{.14,.14,.4},i%2?Cap:Cream,Wave);
  }
- UE_LOG(LogTemp,Display,TEXT("SPORE_BASIN_READY"));
+ for(int i=0;i<Spore::Campaign::Rows;++i){
+  bool Block=Journey.hurdle(i);
+  Trail.Add(Block?Shape(TEXT("Cube"),{0,0,0},{.44,6,.56},Cap):
+    Shape(Ball,{0,0,0},{.82,.82,.75},FLinearColor(1,.63,.02)));
+ }
+
 }
 // A call and response. Pip answers the fourth pickup with the same intervals.
 static void PlayCall(UObject* Context,bool Reply){
@@ -109,6 +134,9 @@ void ABasinHUD::Tick(float Dt){
  auto Press=[&](FKey K){return PlayerOwner->WasInputKeyJustPressed(K);};
  float X=float(Down(EKeys::W))-Down(EKeys::S)+PlayerOwner->GetInputAnalogKeyState(EKeys::Gamepad_LeftY);
  float Y=float(Down(EKeys::D))-Down(EKeys::A)+PlayerOwner->GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
+ auto& Run=Journey.run;
+ const int OldStage=Journey.stage;
+ const int OldHarvest=Journey.harvest;
  const auto Previous=Run.act;
  const int PreviousHits=Run.hits;
  bool Jump=Press(EKeys::SpaceBar)||Press(EKeys::Gamepad_FaceButton_Bottom);
@@ -128,29 +156,42 @@ void ABasinHUD::Tick(float Dt){
   }
   Held[i]=Touch;
  }
- Yaw+=Turn*Dt*2;
+ if(Journey.arcade()||Journey.waiting)Yaw=0;
+ else Yaw+=Turn*Dt*2;
  if(Run.battle())Yaw=FMath::Atan2(-Run.pos.y,3000.f-Run.pos.x);
- if(Use||(Burst&&Run.act==Act::Choice)){Run.action(!Use);Burst=false;}
+
  const Spore::Point Move{X*FMath::Cos(Yaw)-Y*FMath::Sin(Yaw),Y*FMath::Cos(Yaw)+X*FMath::Sin(Yaw)};
  float Remaining=FMath::Min(Dt,.15f);
  while(Remaining>.00001f){
   float Step=FMath::Min(Remaining,1.f/90);
-  Run.tick(Step,Move,Jump,Burst,Glide);Remaining-=Step;Jump=Burst=false;
+  Journey.tick(Step,Move,Jump,Burst,Glide,Use);
+  Remaining-=Step;Jump=Burst=Use=false;
+  if(Journey.waiting)break;
  }
- if(Run.act!=Previous||PreviousHits!=Run.hits)PlayCall(this,Run.act==Act::Lake||Run.act==Act::Ending);
+ if(OldStage!=Journey.stage){SaveProgress();Yaw=0;}
+
+ const bool Road=Journey.arcade();
+ for(int i=0;i<Trail.Num();++i){
+  float Ahead=(i+1)*Journey.Gap-Journey.distance;
+  bool Visible=Road&&i>=Journey.row&&Ahead<3800;
+  Trail[i]->SetActorHiddenInGame(!Visible);
+  if(Visible)Trail[i]->SetActorLocation(FVector(Ahead,Journey.lane(i),Journey.hurdle(i)?28:85));
+ }
+ if(OldHarvest!=Journey.harvest||OldStage!=Journey.stage||Run.act!=Previous||PreviousHits!=Run.hits)PlayCall(this,Run.act==Act::Lake||Run.act==Act::Ending);
  FVector P(Run.pos.x,Run.pos.y,69+Run.height);
  Hero->SetActorLocationAndRotation(P,FVector(Run.dir.x,Run.dir.y,0).Rotation());
  const bool Scene=Run.act==Act::Lake||Run.act==Act::Choice;
  const float Progress=Scene?FMath::Clamp(Run.time/5,0.f,1.f):1;
  FVector Friend=P+FVector(-100,110+600*(1-Progress),-20);
- if(Run.act==Act::Dawn)Friend=FVector(2000,0,49);
+ if(Road)Friend=P+FVector(-115,-125,25+12*sin(Run.time*4));
+ else if(Run.act==Act::Dawn)Friend=FVector(2000,0,49);
  Pip->SetActorLocationAndRotation(Friend,(P-Friend).Rotation());
  for(int i=0;i<Legs.Num();i++){
-  float Swing=FMath::Sin(Run.time*14)*(i%2?1:-1)*FMath::Min(1.f,FMath::Abs(X)+FMath::Abs(Y));
+  float Swing=FMath::Sin(Run.time*14)*(i%2?1:-1)*(Road?1.f:FMath::Min(1.f,FMath::Abs(X)+FMath::Abs(Y)));
   Legs[i]->SetRelativeLocation(FVector(28*Swing,i%2?21:-21,-49+16*FMath::Abs(Swing)));
  }
  auto Goal=Run.aim();
- Target->SetActorHiddenInGame(Run.battle()||Scene||Run.act==Act::Ending);
+ Target->SetActorHiddenInGame(Road||Journey.waiting||Run.battle()||Scene||Run.act==Act::Ending);
  Target->SetActorLocation(FVector(Goal.x,Goal.y,90+20*FMath::Sin(Run.time*4)));
  Eye->SetActorHiddenInGame(!Run.battle());
  for(auto* Child:Eye->GetRootComponent()->GetAttachChildren())Child->SetVisibility(Run.battle());
@@ -172,12 +213,35 @@ void ABasinHUD::Tick(float Dt){
  }
  Lens->SetActorLocationAndRotation(Cam,(Aim-Cam).Rotation());
  Lens->GetCameraComponent()->SetFieldOfView(Scene?57:Run.dash>0?96:82);
+ if(FParse::Param(FCommandLine::Get(),TEXT("SporeSmoke"))){
+  UE_LOG(LogTemp,Display,TEXT("SPORE_BASIN_READY"));
+  FPlatformMisc::RequestExit(false);
+ }
 }
 void ABasinHUD::DrawHUD(){
  Super::DrawHUD();
  if(!Canvas)return;
  Screen=FVector2D(Canvas->SizeX,Canvas->SizeY);
+ if(Journey.waiting){
+  DrawRect(FLinearColor(.01,.05,.06,.92),0,Screen.Y*.28,Screen.X,Screen.Y*.38);
+  DrawText(FString::Printf(TEXT("SPORE RUN   /   %s"),StageNames[Journey.stage]),FLinearColor::Yellow,30,Screen.Y*.33,nullptr,1.6f);
+  const TCHAR* Line=Journey.failed?TEXT("Trail lost. Jump to retry."):
+    Journey.stage==8?TEXT("The valley answers Pip. Jump to play again."):
+    Journey.arcade()&&Journey.stage!=3?TEXT("Steer with A/D. Collect gold and jump the barriers."):
+    Journey.stage==2?TEXT("Choose your rescue. Pulse for the crew or dash to dive."):
+    Journey.stage==3?TEXT("Ines is safe. Bring the harvest home before dusk."):
+    Journey.stage==7?TEXT("Two guardians. Leap the wave, then pulse."):
+    TEXT("Follow the lights. Find Pip at the dry well.");
+  DrawText(Line,FLinearColor::White,30,Screen.Y*.44,nullptr,1.1f);
+  DrawText(TEXT("Space / E / tap bottom right to continue"),FLinearColor::White,30,Screen.Y*.54);
+  if(SaveError)DrawText(TEXT("Checkpoint save failed"),FLinearColor::Red,30,Screen.Y*.59);
+  return;
+ }
+ const auto& Run=Journey.run;
  FString Hint;
+ if(Journey.arcade()){
+  Hint=FString::Printf(TEXT("%s   Gold %d/%d   HP %d   %d/%d"),StageNames[Journey.stage],Journey.harvest,Journey.quota(),Run.hp,Journey.row,Journey.Rows);
+ }else
  switch(Run.act){
  case Act::Dawn: Hint=Run.rings==2?TEXT("Leap through the third light!"):TEXT("Follow the gold lights to find Pip");break;
  case Act::Rescue: Hint=TEXT("Pip is calling from the lake. Hold jump to glide.");break;
@@ -192,12 +256,13 @@ void ABasinHUD::DrawHUD(){
  DrawRect(FLinearColor(.1,.88,.68),20,55,160*Run.energy,6);
  auto G=Run.aim();
  float DX=G.x-Run.pos.x,DY=G.y-Run.pos.y;
- if(!Run.battle()&&Run.act!=Act::Lake&&Run.act!=Act::Ending&&Run.act!=Act::Choice){
+ if(!Journey.arcade()&&!Run.battle()&&Run.act!=Act::Lake&&Run.act!=Act::Ending&&Run.act!=Act::Choice){
   float A=FMath::Atan2(DY,DX)-Yaw;
   DrawText(FString::Printf(TEXT("Goal %.1fm   %s"),std::hypot(DX,DY)/100,cos(A)<-.5?TEXT("Behind"):sin(A)>.22?TEXT("Right"):sin(A)<-.22?TEXT("Left"):TEXT("Ahead")),FLinearColor::Yellow,208,44);
  }
  DrawText(TEXT("MOVE"),FLinearColor::White,Screen.X*.16,Screen.Y*.75);
  DrawText(TEXT("JUMP"),FLinearColor::White,Screen.X*.5,Screen.Y*.75);
+ if(Journey.arcade())return;
  DrawText(TEXT("DASH"),FLinearColor::White,Screen.X*.69,Screen.Y*.75);
  DrawText(TEXT("PULSE"),FLinearColor::White,Screen.X*.84,Screen.Y*.75);
 }

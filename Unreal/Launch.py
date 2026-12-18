@@ -3,7 +3,12 @@ import argparse, pathlib, platform, subprocess, os, sys, tempfile
 p=argparse.ArgumentParser()
 p.add_argument('--ue',default=os.getenv('UE_ROOT'),help='Unreal installation directory containing Engine')
 p.add_argument('--smoke',action='store_true')
+mode=p.add_mutually_exclusive_group()
+mode.add_argument('--archive',type=pathlib.Path,help='Run startup check then build a desktop package into a new folder')
+mode.add_argument('--stream',action='store_true',help='Run against the local Pixel Streaming signalling server')
 a=p.parse_args()
+if a.stream and (a.smoke or platform.system() not in ('Windows','Linux')):
+ p.error('Streaming requires a graphical Windows or Linux launch')
 if not a.ue: sys.exit('Supply --ue or set UE_ROOT to your installed UE 5.6 folder')
 engine=pathlib.Path(a.ue).resolve()/'Engine'
 root=pathlib.Path(__file__).resolve().parent
@@ -19,9 +24,24 @@ for item in (builder,exe):
 project=str(root/'SporeRun.uproject')
 subprocess.run([str(builder),'SporeRunEditor',target,'Development','-Project='+project,'-WaitMutex'],check=True,cwd=root)
 cmd=[str(exe),project,'/Engine/Maps/Entry','-game','-log']
-if a.smoke:
+if a.smoke or a.archive:
  with tempfile.TemporaryDirectory() as tmp:
   log=pathlib.Path(tmp)/'test.log'
-  subprocess.run(cmd+['-NullRHI','-unattended','-nosound','-NoSplash','-ExecCmds=QUIT','-abslog='+str(log)],check=True,timeout=900)
+  subprocess.run(cmd+['-NullRHI','-unattended','-nosound','-NoSplash','-SporeSmoke','-abslog='+str(log)],check=True,timeout=900)
   if 'SPORE_BASIN_READY' not in log.read_text(errors='replace'):sys.exit('Basin startup was not confirmed')
-else: subprocess.run(cmd,check=True)
+ if a.archive:
+  out=a.archive.resolve()
+  if out.exists() and (not out.is_dir() or any(out.iterdir())):
+   sys.exit('Choose an empty archive directory')
+  uat=engine/'Build/BatchFiles'/('RunUAT.bat' if target=='Win64' else 'RunUAT.sh')
+  subprocess.run([str(uat),'BuildCookRun','-project='+project,'-platform='+target,
+   '-clientconfig=Development','-map=/Engine/Maps/Entry','-noP4','-unattended',
+   '-build','-cook','-stage','-pak','-archive','-archivedirectory='+str(out)],check=True,cwd=root)
+  binary={'Win64':'SporeRun.exe','Mac':'SporeRun.app','Linux':'SporeRun'}[target]
+  if not any(out.rglob(binary)) or not any(out.rglob('*.pak')):
+   sys.exit('Missing packaged game or cooked content')
+  print('Desktop archive:',out)
+else:
+ if a.stream:
+  cmd+=['-RenderOffscreen','-ForceRes','-ResX=1920','-ResY=1080','-AudioMixer','-PixelStreamingURL=ws://127.0.0.1:8888']
+ subprocess.run(cmd,check=True)

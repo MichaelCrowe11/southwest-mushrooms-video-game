@@ -2,9 +2,17 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
-#include "RunRules.h"
+#include "Campaign.h"
+#include "GameFramework/SaveGame.h"
 #include "BasinMode.generated.h"
 
+UCLASS()
+class USporeCheckpoint : public USaveGame {
+ GENERATED_BODY()
+public:
+ UPROPERTY(SaveGame) int32 Stage=0;
+ UPROPERTY(SaveGame) int32 Endings=0;
+};
 class ACameraActor;
 class AStaticMeshActor;
 
@@ -23,7 +31,10 @@ public:
  virtual void Tick(float DeltaSeconds) override;
  virtual void DrawHUD() override;
 private:
- Spore::Run Run;
+ Spore::Campaign Journey;
+ TArray<AStaticMeshActor*> Trail;
+ bool SaveError=false;
+ void SaveProgress();
  ACameraActor* Lens=nullptr;
  AStaticMeshActor *Hero=nullptr,*Pip=nullptr,*Target=nullptr,*Wave=nullptr,*Eye=nullptr;
  TArray<AStaticMeshActor*> Plates,Legs;
