@@ -653,5 +653,13 @@ func smoke() -> void:
 		strike()
 	ok=ok and complete
 	print("native 3D map waypoint, quest gates, combat, progression, final boss: ",ok)
+	# Flush queued voices before the headless runner tears down the audio server.
+	set_physics_process(false)
+	audio_player.stop()
+	music_player.stop()
+	audio_player.stream=null
+	music_player.stream=null
+	sounds.clear()
+	await get_tree().create_timer(0.35).timeout
 	get_tree().quit(0 if ok else 1)
 
