@@ -1,4 +1,7 @@
 #include "BasinMode.h"
+#include "PhoneInput.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Modules/ModuleManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -53,7 +56,7 @@ void ABasinHUD::BeginPlay(){
  Super::BeginPlay();
  if(UGameplayStatics::DoesSaveGameExist(SlotName,0)){
   if(auto* Save=Cast<USporeCheckpoint>(UGameplayStatics::LoadGameFromSlot(SlotName,0)))
-   Journey.load(Save->Stage,Save->Endings);
+   {Journey.load(Save->Stage,Save->Endings);Prologue=false;}
  }
  PlayerOwner->bAutoManageActiveCameraTarget=false;
  PlayerOwner->bShowMouseCursor=true;
@@ -65,25 +68,60 @@ void ABasinHUD::BeginPlay(){
  Light->SetAtmosphereSunLight(true);
  Sun->SetActorRotation(FRotator(-34,128,0));
  Light->SetLightColor(FLinearColor(1,.75,.48));Light->SetIntensity(7);
- GetWorld()->SpawnActor<AExponentialHeightFog>();
+ auto* Mist=GetWorld()->SpawnActor<AExponentialHeightFog>();
+ auto* Haze=Mist->GetComponent();
+ Haze->SetFogInscatteringColor(FLinearColor(.93f,.47f,.27f));
+ Haze->SetFogDensity(.059f);
+ Haze->SetStartDistance(560.f);
+ Light->SetDynamicShadowDistanceMovableLight(2350.f);
+ Light->SetDynamicShadowCascades(1);
  const FLinearColor Cream(1,.74,.4),Cap(.48,.105,.032),Teal(.02,.54,.45),Boot(.14,.042,.02),Blue(.05,.38,.94);
  const TCHAR* Ball=TEXT("Sphere");
  Shape(TEXT("Cube"),{1600,0,-57},{60,38,1},FLinearColor(.43,.24,.13));
  Shape(TEXT("Cylinder"),{2000,0,-7},{10,10,.08},Blue);
+ // Reuse the two grove meshes. Each material submits a single batch
+ // instead of a separate movable actor for each stem and crown.
+ auto Grove=[&](const TCHAR* Name,FLinearColor Tint){
+  auto* Batch=NewObject<UInstancedStaticMeshComponent>(this);
+  Batch->SetMobility(EComponentMobility::Movable);
+  Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+  const FString Path=FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"),Name,Name);
+  Batch->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+  Batch->RegisterComponent();
+  if(auto* Mat=Batch->CreateDynamicMaterialInstance(0))Mat->SetVectorParameterValue(TEXT("Color"),Tint);
+  return Batch;
+ };
+ auto* Stems=Grove(TEXT("Cylinder"),Cream);
+ auto* Russet=Grove(Ball,Cap);
+ auto* Golden=Grove(Ball,FLinearColor(1,.44,.058));
+ auto* Azure=Grove(Ball,Blue);
  FRandomStream Seed(781);
  for(int i=0;i<64;i++){
   float X=Seed.FRandRange(-800,4200),Y=Seed.FRandRange(850,1750)*(i%2?1:-1),H=Seed.FRandRange(110,550);
-  Shape(TEXT("Cylinder"),{X,Y,H/2},{.77,.77,H/100},Cream);
-  Shape(Ball,{X,Y,H},{H/125,H/125,H/290},i%3?Cap:Teal);
+  Stems->AddInstance(FTransform(FQuat::Identity,FVector(X,Y,H/2),FVector(.77,.77,H/100)));
+  auto* Tops=i%5==0?Golden:i%3?Russet:Azure;
+  Tops->AddInstance(FTransform(FQuat::Identity,FVector(X,Y,H),FVector(H/125,H/125,H/290)));
  }
  auto Runner=[&](FLinearColor Hat){
   auto* Body=Shape(Ball,{0,0,0},{1,1,1},Cream);
   Shape(Ball,{0,0,45},{1.1,1.1,1},Cream,Body);
-  Shape(Ball,{0,0,94},{2.2,2.2,.78},Hat,Body);
+  Shape(Ball,{0,0,104},{2.32,2.32,.85},Hat,Body);
+  Shape(Ball,{0,0,79},{2.12,2.12,.28},FLinearColor(1,.53,.19),Body);
+  Shape(Ball,{55,0,28},{.059,.27,.19},Boot,Body);
+  Shape(Ball,{57,0,24},{.049,.17,.074},FLinearColor(.99,.18,.12),Body);
+  Shape(Ball,{-61,0,1},{.18,.72,.51},FLinearColor(.32,.12,.05),Body);
+  Shape(TEXT("Cube"),{-71,0,-4},{.04,.16,.14},FLinearColor(.93,.53,.11),Body);
+  for(int J=0;J<12;J++){
+   const double Angle=J*PI/6;
+   auto* Gill=Shape(Ball,{76*cos(Angle),76*sin(Angle),72},{.54,.049,.08},Cream,Body);
+   Gill->GetRootComponent()->SetRelativeRotation(FRotator(0,J*30,0));
+  }
   Shape(Ball,{0,0,12},{1.15,1.15,.29},Teal,Body);
   Shape(TEXT("Cube"),{-45,0,0},{.35,.62,.59},Boot,Body);
   for(int S:{-1,1}){
    Shape(Ball,{49,S*18.,44},{.12,.12,.22},Boot,Body);
+   Shape(Ball,{54,S*17.,48},{.041,.058,.061},FLinearColor::White,Body);
+   Shape(Ball,{44,S*28.,32},{.056,.19,.093},FLinearColor(1,.29,.16),Body);
    Hands.Add(Shape(Ball,{0,S*52.,-10},{.34,.34,.39},Boot,Body));
    Legs.Add(Shape(Ball,{0,S*21.,-49},{.54,.38,.38},Boot,Body));
   }
@@ -105,6 +143,7 @@ void ABasinHUD::BeginPlay(){
     Shape(Ball,{0,0,0},{.82,.82,.75},FLinearColor(1,.63,.02)));
  }
 
+ StartWash();
 }
 // A call and response. Pip answers the fourth pickup with the same intervals.
 static void PlayCall(UObject* Context,bool Reply){
@@ -150,14 +189,29 @@ void ABasinHUD::Tick(float Dt){
   PlayerOwner->GetInputTouchState(static_cast<ETouchIndex::Type>(i),U,V,Touch);
   if(Touch){
    U/=Screen.X;V/=Screen.Y;
-   if(U<.44f){X=(.75f-V)*6;Y=(U-.2f)*6;}
-   else if(V>.40f&&V<.60f&&U>.80f&&!Journey.waiting)Attack|=!Held[i];
-   else if(V<.6f)Turn=U<.72f?-1:1;
-   else if(U<.65f){Jump|=!Held[i];Glide=true;}
-   else if(U<.82f)Burst|=!Held[i];else Use|=!Held[i];
+   using Pad=Spore::PhoneInput;
+   if(U<.44f){
+    X=Pad::axis((Pad::stick.y-V)*2/Pad::stick.h);
+    Y=Pad::axis((U-Pad::stick.x)*2/Pad::stick.w);
+   }else if(Pad::attack.contains(U,V))Attack|=!Held[i];
+   else if(Pad::jump.contains(U,V)){Jump|=!Held[i];Glide=true;}
+   else if(Pad::dash.contains(U,V))Burst|=!Held[i];
+   else if(Pad::pulse.contains(U,V))Use|=!Held[i];
+   else if(!Prologue&&Journey.waiting)Use|=!Held[i];
+   else if(!Prologue&&V<.65f)Turn=U<.72f?-1:1;
   }
   Held[i]=Touch;
  }
+ StickX=Y;StickY=X;
+ if(Prologue){
+  UpdateWash(Dt,Y,Attack,Jump,Burst,Use);
+  if(FParse::Param(FCommandLine::Get(),TEXT("SporeSmoke"))){
+   UE_LOG(LogTemp,Display,TEXT("SPORE_BASIN_READY"));
+   FPlatformMisc::RequestExit(false);
+  }
+  return;
+ }
+ if(Journey.waiting&&Attack)Use=true;
  if(Journey.arcade()||Journey.waiting)Yaw=0;
  else Yaw+=Turn*Dt*2;
  if(Run.battle())Yaw=FMath::Atan2(-Run.pos.y,3000.f-Run.pos.x);
@@ -237,12 +291,28 @@ void ABasinHUD::DrawHUD(){
  Super::DrawHUD();
  if(!Canvas)return;
  Screen=FVector2D(Canvas->SizeX,Canvas->SizeY);
+ if(Prologue){
+  const float Size=FMath::Clamp(float(Screen.Y/430.),.85f,3.f);
+  DrawRect(FLinearColor(.015,.065,.068,.91),Screen.X*.06,Screen.Y*.045,Screen.X*.88,Screen.Y*.15);
+  FString Message=Duel.won()?TEXT("Pip's whistle! Two notes here, one from the well. Tap Attack to follow."):
+   Duel.lost()?TEXT("Cinderhorn got away. Tap Attack to retry."):
+   !Duel.awake?TEXT("Cinderhorn stole Pip's whistle. Tap Attack three times to spin."):
+   Duel.counter()?TEXT("Turquoise! Strike now to turn the blast against him."):
+   Duel.cue()?TEXT("Jump clear, or wait for turquoise and counter."):
+   Duel.guard?TEXT("Shell closed. Wait for the blast."):
+   TEXT("Jump + Attack to slam. Dash + Attack to hook.");
+  DrawText(Message,FLinearColor::White,Screen.X*.085,Screen.Y*.066,nullptr,Size);
+  DrawRect(FLinearColor(.07,.015,.01),Screen.X*.085,Screen.Y*.135,Screen.X*.55,Screen.Y*.027);
+  DrawRect(Duel.counter()?FLinearColor(.06,1,.76):FLinearColor(1,.37,.08),Screen.X*.085,Screen.Y*.135,Screen.X*.055*Duel.hp,Screen.Y*.027);
+  DrawText(FString::Printf(TEXT("HP %d / 3"),Duel.hearts),FLinearColor::Yellow,Screen.X*.71,Screen.Y*.12,nullptr,Size);
+  DrawPad(true);return;
+ }
  if(Journey.waiting){
   DrawRect(FLinearColor(.01,.05,.06,.92),0,Screen.Y*.28,Screen.X,Screen.Y*.38);
   DrawText(FString::Printf(TEXT("SPORE RUN   /   %s"),StageNames[Journey.stage]),FLinearColor::Yellow,30,Screen.Y*.33,nullptr,1.6f);
   const TCHAR* Line=Journey.failed?TEXT("Trail lost. Jump to retry."):
     Journey.stage==8?TEXT("The valley answers Pip. Jump to play again."):
-    Journey.arcade()&&Journey.stage!=3?TEXT("Collect gold. Jump barriers or break them with J."):
+    Journey.arcade()&&Journey.stage!=3?TEXT("Collect gold. Jump barriers or break them with Attack."):
     Journey.stage==2?TEXT("Choose your rescue. Pulse for the crew or dash to dive."):
     Journey.stage==3?TEXT("Ines is safe. Bring the harvest home before dusk."):
     Journey.stage==7?TEXT("Two guardians. Leap the wave, then pulse."):
@@ -264,7 +334,7 @@ void ABasinHUD::DrawHUD(){
  case Act::Choice: Hint=TEXT("Save Ines   |   Pulse: signal the crew    Dash: dive alone");break;
  case Act::Dive: Hint=FString::Printf(TEXT("Air pockets %d/6   %.1fs"),Run.rings,18-Run.time);break;
  case Act::Ending: Hint=Run.crew?TEXT("Ines grabs the rope. A second rope rises by itself.  Pulse to replay"):TEXT("Ines takes your hand. The lake whispers your name.  Pulse to replay");break;
- default: Hint=FString::Printf(TEXT("%s   %d/3   HP %d   %s"),Run.act==Act::Gate?TEXT("Keeper"):TEXT("Heart"),Run.hits,Run.hp,Run.open()?TEXT("Strike now! J / E"):Run.inward()?TEXT("Jump the closing ring"):TEXT("Jump the outward ring"));
+ default: Hint=FString::Printf(TEXT("%s   %d/3   HP %d   %s"),Run.act==Act::Gate?TEXT("Keeper"):TEXT("Heart"),Run.hits,Run.hp,Run.open()?TEXT("Attack or pulse now!"):Run.inward()?TEXT("Jump the closing ring"):TEXT("Jump the outward ring"));
  }
  DrawRect(FLinearColor(0,.03,.04,.85),0,0,Screen.X,75);
  DrawText(Hint,FLinearColor::White,20,14,nullptr,1.22f);
@@ -275,10 +345,90 @@ void ABasinHUD::DrawHUD(){
   float A=FMath::Atan2(DY,DX)-Yaw;
   DrawText(FString::Printf(TEXT("Goal %.1fm   %s"),std::hypot(DX,DY)/100,cos(A)<-.5?TEXT("Behind"):sin(A)>.22?TEXT("Right"):sin(A)<-.22?TEXT("Left"):TEXT("Ahead")),FLinearColor::Yellow,208,44);
  }
- DrawText(TEXT("MOVE"),FLinearColor::White,Screen.X*.16,Screen.Y*.75);
- DrawText(TEXT("JUMP"),FLinearColor::White,Screen.X*.5,Screen.Y*.75);
- DrawText(TEXT("ATTACK / J"),FLinearColor::Yellow,Screen.X*.82,Screen.Y*.5);
- if(Journey.arcade())return;
- DrawText(TEXT("DASH"),FLinearColor::White,Screen.X*.69,Screen.Y*.75);
- DrawText(TEXT("PULSE"),FLinearColor::White,Screen.X*.84,Screen.Y*.75);
+ DrawPad(false);
+}
+
+static void ShowTree(AStaticMeshActor* Root,bool Visible){
+ Root->GetRootComponent()->SetHiddenInGame(!Visible,true);
+}
+void ABasinHUD::StartWash(){
+ if(!Prologue)return;
+ ShowTree(Pip,false);ShowTree(Target,false);ShowTree(Eye,false);ShowTree(Wave,false);
+ for(auto* Item:Trail)ShowTree(Item,false);
+ const FLinearColor Rust(.87,.115,.028),Ink(.038,.014,.028),Gold(1,.46,.06);
+ Horn=Shape(TEXT("Sphere"),{0,-152,77},{1,1,1},Ink);
+ for(int Side:{-1,1}){
+  Shape(TEXT("Sphere"),{Side*31.,-9,20},{.96,1.48,1.08},Rust,Horn);
+  Shape(TEXT("Sphere"),{Side*23.,46,9},{.19,.09,.12},FLinearColor::White,Horn);
+  auto* Fang=Shape(TEXT("Cone"),{Side*36.,51,24},{.26,.25,.76},Gold,Horn);
+  Fang->GetRootComponent()->SetRelativeRotation(FRotator(0,0,53));
+  for(int j=-1;j<=1;j++){
+   auto* Foot=Shape(TEXT("Sphere"),{Side*57.,j*36.,-34},{.76,.19,.23},Ink,Horn);
+   Foot->GetRootComponent()->SetRelativeRotation(FRotator(-45*Side,0,0));
+  }
+ }
+ Shape(TEXT("Sphere"),{0,0,64},{.17,1.22,.22},Gold,Horn);
+ Warning=Shape(TEXT("Cylinder"),{0,0,3},{2.52,2.52,.04},Rust);
+ CounterRing=Shape(TEXT("Cylinder"),{0,0,6},{2.49,2.49,.04},FLinearColor(.02,.99,.8));
+}
+void ABasinHUD::UpdateWash(float Dt,float Axis,bool Tap,bool Leap,bool Dash,bool Use){
+ if((Tap||Use||Leap)&&Duel.won()){
+  ShowTree(Horn,false);ShowTree(Warning,false);ShowTree(CounterRing,false);
+  ShowTree(Pip,true);ShowTree(Target,true);ShowTree(Eye,true);ShowTree(Wave,true);
+  for(auto* Item:Trail)ShowTree(Item,true);
+  Prologue=false;SaveProgress();PlayCall(this,true);
+  return;
+ }
+ if((Tap||Use||Leap)&&Duel.lost()){
+  Duel=Spore::CopperWash{};Tap=Use=Leap=false;
+ }
+ const int Old=Duel.hp;
+ Duel.tick(Dt,Axis,Tap||Use,Leap,Dash);
+ if(Duel.hp!=Old)PlayCall(this,Duel.won());
+ const auto& Combo=Duel.strike;
+ const int MoveId=Combo.move;
+ const float Fraction=MoveId?float(Combo.age)/Spore::Strike::length[MoveId]:0;
+ const float Reach=MoveId?FMath::Max(0.f,1.f-FMath::Abs(float(Combo.age-Spore::Strike::contact[MoveId]))/8.f):0;
+ const float Hand=MoveId==2?-1.f:1.f;
+ const float Recoil=Duel.hurt/28.f;
+ const double Now=GetWorld()->GetTimeSeconds();
+ Hero->SetActorLocationAndRotation(FVector(0,Duel.x-152+Recoil*15,69+Duel.z+3*sin(Now*3)),
+  FRotator(-22*Reach+18*Recoil,-90+(MoveId==3?360*Fraction:Hand*33*Reach),0));
+ for(int i=0;i<2;i++){
+  const float Side=i?1.f:-1.f;
+  const float Punch=Side==Hand||MoveId==5?Reach:-Reach*.35f;
+  Hands[i]->GetRootComponent()->SetRelativeLocation(FVector(Punch*98,Side*(52+(MoveId==3?58*FMath::Sin(PI*Fraction):0)),Punch*48-10));
+  Legs[i]->GetRootComponent()->SetRelativeLocation(FVector(Side*(26*Reach+FMath::Abs(Axis)*21*sin(Now*13)),Side*21,-49+Reach*11));
+ }
+ const float Force=Duel.impact/14.f;
+ ShowTree(Horn,!Duel.won());
+ Horn->SetActorLocationAndRotation(FVector(0,-152-Force*32,76+Force*25+4*sin(Now*6)),FRotator(0,0,Duel.cue()?17:-Force*26));
+ ShowTree(Warning,Duel.cue());ShowTree(CounterRing,Duel.counter());
+ if(Duel.cue()){
+  Warning->SetActorLocation(FVector(0,Duel.mark-152,3));
+  CounterRing->SetActorLocation(FVector(0,Duel.mark-152,6));
+ }
+ const FVector Focus(0,Duel.x*.5-152,109+Duel.z*.24);
+ const FVector View=Focus+FVector(-524-Duel.x*.6,42,154+18*Force);
+ Lens->SetActorLocationAndRotation(View,(Focus-View).Rotation());
+ Lens->GetCameraComponent()->SetFieldOfView(72-Force*4);
+}
+void ABasinHUD::DrawPad(bool Fighting){
+ using Input=Spore::PhoneInput;
+ const float W=Screen.X,H=Screen.Y;
+ auto Button=[&](Spore::Pad P,const TCHAR* Caption,bool Gold=false){
+  const float Width=W*P.w,Height=H*P.h;
+  const float Scale=FMath::Clamp(H/390.f,.84f,3.2f);
+  float TW=0,TH=0;
+  GetTextSize(Caption,TW,TH,nullptr,Scale);
+  DrawRect(Gold?FLinearColor(1,.56,.095,.95):FLinearColor(.015,.08,.079,.77),
+    W*P.x-Width/2,H*P.y-Height/2,Width,Height);
+  DrawText(Caption,Gold?FLinearColor::Black:FLinearColor::White,W*P.x-TW/2,H*P.y-TH/2,nullptr,Scale);
+ };
+ Button(Input::jump,TEXT("JUMP"));Button(Input::dash,TEXT("DASH"));
+ if(!Fighting&&!Journey.arcade())Button(Input::pulse,TEXT("PULSE"));
+ Button(Input::attack,Fighting&&Duel.won()?TEXT("FOLLOW"):Fighting&&Duel.lost()?TEXT("RETRY"):TEXT("ATTACK"),true);
+ const auto P=Input::stick;
+ DrawRect(FLinearColor(.01,.09,.08,.48),W*(P.x-P.w/2),H*(P.y-P.h/2),P.w*W,P.h*H);
+ DrawRect(FLinearColor(.55,.99,.86,.86),W*(P.x+.055f*StickX)-H*.044f,H*(P.y-.11f*StickY-.044f),H*.088f,H*.088f);
 }

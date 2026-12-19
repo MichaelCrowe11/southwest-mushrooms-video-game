@@ -3,6 +3,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "Campaign.h"
+#include "CopperWash.h"
 #include "GameFramework/SaveGame.h"
 #include "BasinMode.generated.h"
 
@@ -32,6 +33,13 @@ public:
  virtual void DrawHUD() override;
 private:
  Spore::Campaign Journey;
+ Spore::CopperWash Duel;
+ bool Prologue=true;
+ void StartWash();
+ void UpdateWash(float Dt,float Axis,bool Tap,bool Leap,bool Dash,bool Use);
+ void DrawPad(bool Fighting);
+ AStaticMeshActor *Horn=nullptr,*Warning=nullptr,*CounterRing=nullptr;
+ float StickX=0, StickY=0;
  TArray<AStaticMeshActor*> Trail;
  bool SaveError=false;
  void SaveProgress();

@@ -1,6 +1,6 @@
 # Spore Run | Unreal Engine 5.6
 
-The native C++ campaign uses one HUD, a procedural scene and one local SaveGame slot. It starts at Sonoran Sunrise, follows Pip through The Silent Basin and Below the Pumps, then runs The Grow Room, Moonlight Market, Glow Caverns and Dust Devil Gorge before The Two Guardians. The web release remains at https://spore-run.yellow-block-3adc.workers.dev/ with independent browser saves.
+The native C++ campaign uses one HUD, a procedural scene and one local SaveGame slot. New players recover the whistle in Copper Wash. The route starts at Sonoran Sunrise, follows Pip through The Silent Basin and Below the Pumps, then runs The Grow Room, Moonlight Market, Glow Caverns and Dust Devil Gorge before The Two Guardians. The web release remains at https://spore-run.yellow-block-3adc.workers.dev/ with independent browser saves.
 
 ## Build and verification
 
@@ -36,6 +36,18 @@ These tests run the rules without Unreal. They model checkpoint restores in memo
 
 ## Combat
 
-Press J or the top gamepad face button. Touch users can tap ATTACK on the right. Chain three presses to jab, cross and spin. Attack during a jump to slam or just after a dash for a hook. Strike a barrier as it reaches you, or hit a guardian during the open-eye window. E remains available for the ranged pulse. The Copper Wash prologue is currently exclusive to the web playtest.
+Press J or the top gamepad face button. Touch users can tap ATTACK on the right. Chain three presses to jab, cross and spin. Attack during a jump to slam or just after a dash for a hook. Strike a barrier as it reaches you, or hit a guardian during the open-eye window. E remains available for the ranged pulse. In Copper Wash, Cinderhorn closes its shell at half health. Attack when the warning turns turquoise. Press Attack after the victory to save the whistle and continue to Sonoran Sunrise. Existing campaign saves bypass this introduction.
 
 Strike.h runs at 60 Hz. Run python3 Tools/export_strike.py to print its browser module. Check Tests/Strike.cpp, Tests/Campaign.cpp and Tests/Run.cpp with a C++20 compiler. These checks cover portable simulation only. The actor, camera, input and UI changes still need an Unreal Editor build and device test.
+
+
+## Development build for iPhone
+
+Use a Mac with an installed Unreal Engine 5.6 including the iOS platform and a compatible Xcode, an Apple development identity and a registered device profile for com.crowelogic.sporerun. Set the Apple team in your local Xcode signing settings. Keep the signing assets outside this repository. The project uses the existing bundle ID, so install on a test device where replacing an older Spore Run build is safe. Browser and Unreal saves are independent.
+
+    python3 Tests/Packaging.py
+    python3 Launch.py --ue "/Users/Shared/Epic Games/UE_5.6" --ios ../SporeDevice
+
+The launcher runs a macOS editor smoke test before cooking a Development package. It checks the device platform, executable, bundle, content container and signing file layout in a staged app or IPA. This structural check does not validate a signature or verify performance. Install with Xcode, inspect signing, and run a Metal frame capture on an iPhone. No App Store upload or Pixel Streaming server is involved.
+
+The native landscape layout targets 60 fps with mobile forward rendering, one shadow cascade and a 2x base scale. Device profile overrides can change resolution. Check both landscape orientations, steering while attacking, the counter cue, save and relaunch, heat after ten minutes, frame pacing, safe areas, audio and app interruptions on hardware. The browser build uses a separate WebGL renderer and has its own graphics controls.

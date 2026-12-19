@@ -6,7 +6,12 @@ p.add_argument('--smoke',action='store_true')
 mode=p.add_mutually_exclusive_group()
 mode.add_argument('--archive',type=pathlib.Path,help='Run startup check then build a desktop package into a new folder')
 mode.add_argument('--stream',action='store_true',help='Run against the local Pixel Streaming signalling server')
+mode.add_argument('--ios',type=pathlib.Path,help='Build and stage a development iPhone package on a Mac')
 a=p.parse_args()
+if a.ios and platform.system()!='Darwin':
+ sys.exit('Native iOS packaging needs macOS, Xcode and Unreal 5.6 with iOS support')
+if a.ios and a.ios.exists() and (not a.ios.is_dir() or any(a.ios.iterdir())):
+ sys.exit('Choose an empty iOS archive directory')
 if a.stream and (a.smoke or platform.system() not in ('Windows','Linux')):
  p.error('Streaming requires a graphical Windows or Linux launch')
 if not a.ue: sys.exit('Supply --ue or set UE_ROOT to your installed UE 5.6 folder')
@@ -24,12 +29,18 @@ for item in (builder,exe):
 project=str(root/'SporeRun.uproject')
 subprocess.run([str(builder),'SporeRunEditor',target,'Development','-Project='+project,'-WaitMutex'],check=True,cwd=root)
 cmd=[str(exe),project,'/Engine/Maps/Entry','-game','-log']
-if a.smoke or a.archive:
+if a.smoke or a.archive or a.ios:
  with tempfile.TemporaryDirectory() as tmp:
   log=pathlib.Path(tmp)/'test.log'
   subprocess.run(cmd+['-NullRHI','-unattended','-nosound','-NoSplash','-SporeSmoke','-abslog='+str(log)],check=True,timeout=900)
   if 'SPORE_BASIN_READY' not in log.read_text(errors='replace'):sys.exit('Basin startup was not confirmed')
- if a.archive:
+ if a.ios:
+  from Tools.ios_package import command,verify
+  dest=a.ios.resolve()
+  subprocess.run(['xcrun','--sdk','iphoneos','--show-sdk-version'],check=True)
+  subprocess.run(command(engine,project,dest),cwd=root,check=True)
+  print('Verified package layout:',verify(dest))
+ elif a.archive:
   out=a.archive.resolve()
   if out.exists() and (not out.is_dir() or any(out.iterdir())):
    sys.exit('Choose an empty archive directory')
