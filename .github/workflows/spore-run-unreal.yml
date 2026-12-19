@@ -1,0 +1,42 @@
+name: Spore Run Unreal and iPhone SDK
+on:
+  push:
+    branches: [spore-run-unreal]
+    paths: ['Unreal/**', '.github/workflows/spore-run-unreal.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apple:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Unreal installation and iPhone platform
+        id: engine
+        shell: bash
+        run: |
+          for root in "${UE_ROOT:-}" "/Users/Shared/Epic Games/UE_5.6" "/Applications/UE_5.6"; do
+            if [[ -n "$root" && -f "$root/Engine/Build/BatchFiles/Mac/Build.sh" ]]; then
+              echo "root=$root" >> "$GITHUB_OUTPUT"
+              echo "Found $root"
+              exit 0
+            fi
+          done
+          echo "::warning::Unreal Engine 5.6 is missing. Only the portable game code can compile here."
+          echo "Unreal Engine 5.6 missing. No editor build, IPA or device launch." >> "$GITHUB_STEP_SUMMARY"
+      - name: Compile gameplay for arm64 iPhoneOS and test on Mac
+        run: bash Unreal/ci/apple-check.sh
+      - name: Build SporeRunEditor and start Copper Wash
+        if: steps.engine.outputs.root != ''
+        env:
+          UE_ROOT: ${{ steps.engine.outputs.root }}
+        run: python3 Unreal/Launch.py --smoke
+      - name: Compile Unreal game for iPhoneOS
+        if: steps.engine.outputs.root != ''
+        env:
+          UE_ROOT: ${{ steps.engine.outputs.root }}
+        run: |
+          "$UE_ROOT/Engine/Build/BatchFiles/Mac/Build.sh" SporeRun IOS Development "-Project=$PWD/Unreal/SporeRun.uproject" -WaitMutex
