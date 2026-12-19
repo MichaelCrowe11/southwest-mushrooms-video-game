@@ -57,3 +57,14 @@ The native landscape layout targets 60 fps with mobile forward rendering, one sh
 Cinderhorn marks the ground before a blast. Jump to clear it, attack during turquoise to counter, or dash from inside the mark in the last quarter second. A perfect dodge cancels pending swings. Press Attack again within one second to launch Echo Break, a four-damage lunge. Rapid taps during the jab can queue both the cross and the spin. The attack controller uses 60 Hz ticks, including when rendering at a different frame rate.
 
 Tests/Echo.cpp covers the timing boundaries, escape distance, rapid inputs and audio sample levels. On device, check the short dodge chime, the shrinking timing bar, the attack label and the two-handed lunge, including one-handed dash then attack with the left stick held.
+
+## Install and launch on a paired iPhone
+
+Run this from Unreal on a Mac after setting up Unreal 5.6 with the iOS platform and Apple development signing for the registered phone. Unlock the phone, trust the Mac and enable Developer Mode. Use a test device where the current Spore Run app can be replaced. The existing bundle ID is shared. List devices, then use the desired device name or identifier in the second command.
+
+    xcrun devicectl list devices
+    python3 Launch.py --ios "../SporeDevice-$(date +%Y%m%d-%H%M%S)" --device "My iPhone"
+
+The launcher looks for UE_ROOT or /Users/Shared/Epic Games/UE_5.6. Use --ue for another location. It checks device access before compiling, then tests editor startup, cooks the project, verifies the package layout, arm64 slice and code signature, installs, and requests launch. Xcode accepting a launch does not confirm that the first game frame rendered. Verify the Copper Wash opening on the phone. Omit --device to package only. No credentials or signing assets should be committed.
+
+The hosted Mac workflow checks portable game code across two Apple SDKs. The engine steps run only if Unreal is installed. A green portable check alone does not produce an app.

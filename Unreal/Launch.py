@@ -7,13 +7,18 @@ mode=p.add_mutually_exclusive_group()
 mode.add_argument('--archive',type=pathlib.Path,help='Run startup check then build a desktop package into a new folder')
 mode.add_argument('--stream',action='store_true',help='Run against the local Pixel Streaming signalling server')
 mode.add_argument('--ios',type=pathlib.Path,help='Build and stage a development iPhone package on a Mac')
+p.add_argument('--device',help='Install and launch on this paired iPhone after --ios packaging')
 a=p.parse_args()
+if a.device is not None and not a.ios:
+ p.error('--device requires --ios')
 if a.ios and platform.system()!='Darwin':
  sys.exit('Native iOS packaging needs macOS, Xcode and Unreal 5.6 with iOS support')
 if a.ios and a.ios.exists() and (not a.ios.is_dir() or any(a.ios.iterdir())):
  sys.exit('Choose an empty iOS archive directory')
 if a.stream and (a.smoke or platform.system() not in ('Windows','Linux')):
  p.error('Streaming requires a graphical Windows or Linux launch')
+if not a.ue and platform.system()=='Darwin':
+ a.ue='/Users/Shared/Epic Games/UE_5.6'
 if not a.ue: sys.exit('Supply --ue or set UE_ROOT to your installed UE 5.6 folder')
 engine=pathlib.Path(a.ue).resolve()/'Engine'
 root=pathlib.Path(__file__).resolve().parent
@@ -26,6 +31,9 @@ builder=engine/'Build/BatchFiles'/build
 exe=engine/'Binaries'/target/editor
 for item in (builder,exe):
  if not item.is_file():sys.exit(f'Missing {item}')
+if a.device is not None:
+ from Tools.ios_device import preflight,install
+ preflight(a.device)
 project=str(root/'SporeRun.uproject')
 subprocess.run([str(builder),'SporeRunEditor',target,'Development','-Project='+project,'-WaitMutex'],check=True,cwd=root)
 cmd=[str(exe),project,'/Engine/Maps/Entry','-game','-log']
@@ -39,7 +47,11 @@ if a.smoke or a.archive or a.ios:
   dest=a.ios.resolve()
   subprocess.run(['xcrun','--sdk','iphoneos','--show-sdk-version'],check=True)
   subprocess.run(command(engine,project,dest),cwd=root,check=True)
-  print('Verified package layout:',verify(dest))
+  package=verify(dest)
+  print('Verified package layout:',package)
+  if a.device is not None:
+   install(package,a.device)
+   print('Xcode accepted the launch request. Check the opening scene on the iPhone.')
  elif a.archive:
   out=a.archive.resolve()
   if out.exists() and (not out.is_dir() or any(out.iterdir())):

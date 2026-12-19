@@ -20,3 +20,11 @@ done
 python3 Tests/Packaging.py
 python3 Tools/export_strike.py | cmp - ../WebPreview/dist/strike.js
 echo "Portable iOS C++ checks passed. The engine module still requires UnrealBuildTool."
+# Confirm the device commands exist in this Xcode without requiring a USB device.
+xcrun devicectl help device info details > "$work/details.txt"
+xcrun devicectl help device install app > "$work/install.txt"
+xcrun devicectl help device process launch > "$work/launch.txt"
+for command in details install launch; do
+    grep -q -- '--device' "$work/$command.txt"
+done
+echo "Xcode device command help verified. No connected iPhone used."
