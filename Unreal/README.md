@@ -51,3 +51,9 @@ Use a Mac with an installed Unreal Engine 5.6 including the iOS platform and a c
 The launcher runs a macOS editor smoke test before cooking a Development package. It checks the device platform, executable, bundle, content container and signing file layout in a staged app or IPA. This structural check does not validate a signature or verify performance. Install with Xcode, inspect signing, and run a Metal frame capture on an iPhone. No App Store upload or Pixel Streaming server is involved.
 
 The native landscape layout targets 60 fps with mobile forward rendering, one shadow cascade and a 2x base scale. Device profile overrides can change resolution. Check both landscape orientations, steering while attacking, the counter cue, save and relaunch, heat after ten minutes, frame pacing, safe areas, audio and app interruptions on hardware. The browser build uses a separate WebGL renderer and has its own graphics controls.
+
+## Copper Wash timing
+
+Cinderhorn marks the ground before a blast. Jump to clear it, attack during turquoise to counter, or dash from inside the mark in the last quarter second. A perfect dodge cancels pending swings. Press Attack again within one second to launch Echo Break, a four-damage lunge. Rapid taps during the jab can queue both the cross and the spin. The attack controller uses 60 Hz ticks, including when rendering at a different frame rate.
+
+Tests/Echo.cpp covers the timing boundaries, escape distance, rapid inputs and audio sample levels. On device, check the short dodge chime, the shrinking timing bar, the attack label and the two-handed lunge, including one-handed dash then attack with the left stick held.

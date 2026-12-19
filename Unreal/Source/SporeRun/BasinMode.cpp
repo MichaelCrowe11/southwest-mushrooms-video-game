@@ -1,5 +1,6 @@
 #include "BasinMode.h"
 #include "PhoneInput.h"
+#include "DuelAudio.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Modules/ModuleManager.h"
@@ -166,6 +167,15 @@ static void PlayCall(UObject* Context,bool Reply){
  auto* Voice=UGameplayStatics::SpawnSound2D(Context,Audio);
  if(Voice)Voice->FadeOut(1.65f,0);
 }
+static void PlayDuelCue(UObject* Context,Spore::Cue Kind){
+ auto* Audio=NewObject<USoundWaveProcedural>(Context);
+ Audio->SetSampleRate(24000);Audio->NumChannels=1;Audio->Duration=.32f;
+ TArray<int16> Samples;
+ Samples.SetNumUninitialized(7680);
+ for(int i=0;i<Samples.Num();++i)Samples[i]=Spore::duelSample(Kind,i);
+ Audio->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()),Samples.Num()*sizeof(int16));
+ if(auto* Voice=UGameplayStatics::SpawnSound2D(Context,Audio))Voice->FadeOut(.36f,0);
+}
 void ABasinHUD::Tick(float Dt){
  Super::Tick(Dt);
  if(!Lens)return;
@@ -297,11 +307,22 @@ void ABasinHUD::DrawHUD(){
   FString Message=Duel.won()?TEXT("Pip's whistle! Two notes here, one from the well. Tap Attack to follow."):
    Duel.lost()?TEXT("Cinderhorn got away. Tap Attack to retry."):
    !Duel.awake?TEXT("Cinderhorn stole Pip's whistle. Tap Attack three times to spin."):
-   Duel.counter()?TEXT("Turquoise! Strike now to turn the blast against him."):
-   Duel.cue()?TEXT("Jump clear, or wait for turquoise and counter."):
+   Duel.strike.echo?TEXT("Perfect dodge! Attack now for Echo Break."):
+   Duel.strike.move==6?TEXT("Echo Break"):
+   Duel.evadeNow()?TEXT("Dash now for Echo Break!"):
+   Duel.counter()?TEXT("Counter now, or dash just before impact."):
+   Duel.cue()?TEXT("Jump clear or dash at the last flash."):
    Duel.guard?TEXT("Shell closed. Wait for the blast."):
    TEXT("Jump + Attack to slam. Dash + Attack to hook.");
-  DrawText(Message,FLinearColor::White,Screen.X*.085,Screen.Y*.066,nullptr,Size);
+  float TW=0,TH=0;
+  GetTextSize(Message,TW,TH,nullptr,Size);
+  const float TextScale=Size*FMath::Min(1.f,float(Screen.X*.8)/FMath::Max(1.f,TW));
+  DrawText(Message,FLinearColor::White,Screen.X*.085,Screen.Y*.066,nullptr,TextScale);
+  if((Duel.cue()||Duel.strike.echo)&&!Duel.lost()&&!Duel.won()){
+   const float Left=Duel.strike.echo?Duel.strike.echo/60.f:(157-Duel.phase)/75.f;
+   DrawRect(Duel.evadeNow()||Duel.strike.echo?FLinearColor(.12,1,.91):FLinearColor(1,.72,.19),
+    Screen.X*.085,Screen.Y*.176,Screen.X*.55*Left,Screen.Y*.009);
+  }
   DrawRect(FLinearColor(.07,.015,.01),Screen.X*.085,Screen.Y*.135,Screen.X*.55,Screen.Y*.027);
   DrawRect(Duel.counter()?FLinearColor(.06,1,.76):FLinearColor(1,.37,.08),Screen.X*.085,Screen.Y*.135,Screen.X*.055*Duel.hp,Screen.Y*.027);
   DrawText(FString::Printf(TEXT("HP %d / 3"),Duel.hearts),FLinearColor::Yellow,Screen.X*.71,Screen.Y*.12,nullptr,Size);
@@ -382,9 +403,16 @@ void ABasinHUD::UpdateWash(float Dt,float Axis,bool Tap,bool Leap,bool Dash,bool
  if((Tap||Use||Leap)&&Duel.lost()){
   Duel=Spore::CopperWash{};Tap=Use=Leap=false;
  }
- const int Old=Duel.hp;
+ const int Old=Duel.hp,OldHP=Duel.hearts,OldEcho=Duel.strike.echo,OldGuard=Duel.guard;
+ const bool WasCue=Duel.cue();
  Duel.tick(Dt,Axis,Tap||Use,Leap,Dash);
- if(Duel.hp!=Old)PlayCall(this,Duel.won());
+ using Spore::Cue;
+ if(Duel.hp!=Old)PlayDuelCue(this,Duel.strike.move==6?Cue::Break:Cue::Hit);
+ else if(Duel.hearts<OldHP)PlayDuelCue(this,Cue::Hurt);
+ else if(!OldEcho&&Duel.strike.echo)PlayDuelCue(this,Cue::Dodge);
+ else if(!WasCue&&Duel.cue())PlayDuelCue(this,Cue::Windup);
+ else if(Duel.guard>OldGuard)PlayDuelCue(this,Cue::Guard);
+ if(Duel.won()&&Old)PlayCall(this,false);
  const auto& Combo=Duel.strike;
  const int MoveId=Combo.move;
  const float Fraction=MoveId?float(Combo.age)/Spore::Strike::length[MoveId]:0;
@@ -393,20 +421,25 @@ void ABasinHUD::UpdateWash(float Dt,float Axis,bool Tap,bool Leap,bool Dash,bool
  const float Recoil=Duel.hurt/28.f;
  const double Now=GetWorld()->GetTimeSeconds();
  Hero->SetActorLocationAndRotation(FVector(0,Duel.x-152+Recoil*15,69+Duel.z+3*sin(Now*3)),
-  FRotator(-22*Reach+18*Recoil,-90+(MoveId==3?360*Fraction:Hand*33*Reach),0));
+  FRotator(-(MoveId==6?41:22)*Reach+18*Recoil,-90+(MoveId==3?360*Fraction:Hand*33*Reach),MoveId==6?360*Fraction:0));
  for(int i=0;i<2;i++){
   const float Side=i?1.f:-1.f;
-  const float Punch=Side==Hand||MoveId==5?Reach:-Reach*.35f;
+  const float Punch=Side==Hand||MoveId==5||MoveId==6?Reach:-Reach*.35f;
   Hands[i]->GetRootComponent()->SetRelativeLocation(FVector(Punch*98,Side*(52+(MoveId==3?58*FMath::Sin(PI*Fraction):0)),Punch*48-10));
   Legs[i]->GetRootComponent()->SetRelativeLocation(FVector(Side*(26*Reach+FMath::Abs(Axis)*21*sin(Now*13)),Side*21,-49+Reach*11));
  }
  const float Force=Duel.impact/14.f;
  ShowTree(Horn,!Duel.won());
  Horn->SetActorLocationAndRotation(FVector(0,-152-Force*32,76+Force*25+4*sin(Now*6)),FRotator(0,0,Duel.cue()?17:-Force*26));
- ShowTree(Warning,Duel.cue());ShowTree(CounterRing,Duel.counter());
+ ShowTree(Warning,Duel.cue()&&!Duel.won());
+ ShowTree(CounterRing,(Duel.counter()||Combo.echo||MoveId==6)&&!Duel.won());
+ const float Radius=Combo.echo?1.6f:MoveId==6?1+5*Fraction:Duel.evadeNow()?2.49f:.75f+1.7f*(Duel.phase-127)/30.f;
+ CounterRing->SetActorScale3D(FVector(FMath::Max(.01f,Radius),FMath::Max(.01f,Radius),.04));
  if(Duel.cue()){
   Warning->SetActorLocation(FVector(0,Duel.mark-152,3));
   CounterRing->SetActorLocation(FVector(0,Duel.mark-152,6));
+ }else if(Combo.echo||MoveId==6){
+  CounterRing->SetActorLocation(FVector(0,Duel.x-152,6));
  }
  const FVector Focus(0,Duel.x*.5-152,109+Duel.z*.24);
  const FVector View=Focus+FVector(-524-Duel.x*.6,42,154+18*Force);
@@ -425,9 +458,9 @@ void ABasinHUD::DrawPad(bool Fighting){
     W*P.x-Width/2,H*P.y-Height/2,Width,Height);
   DrawText(Caption,Gold?FLinearColor::Black:FLinearColor::White,W*P.x-TW/2,H*P.y-TH/2,nullptr,Scale);
  };
- Button(Input::jump,TEXT("JUMP"));Button(Input::dash,TEXT("DASH"));
+ Button(Input::jump,TEXT("JUMP"));Button(Input::dash,TEXT("DASH"),Fighting&&Duel.evadeNow());
  if(!Fighting&&!Journey.arcade())Button(Input::pulse,TEXT("PULSE"));
- Button(Input::attack,Fighting&&Duel.won()?TEXT("FOLLOW"):Fighting&&Duel.lost()?TEXT("RETRY"):TEXT("ATTACK"),true);
+ Button(Input::attack,Fighting&&Duel.won()?TEXT("FOLLOW"):Fighting&&Duel.lost()?TEXT("RETRY"):Fighting&&Duel.strike.echo?TEXT("ECHO"):TEXT("ATTACK"),true);
  const auto P=Input::stick;
  DrawRect(FLinearColor(.01,.09,.08,.48),W*(P.x-P.w/2),H*(P.y-P.h/2),P.w*W,P.h*H);
  DrawRect(FLinearColor(.55,.99,.86,.86),W*(P.x+.055f*StickX)-H*.044f,H*(P.y-.11f*StickY-.044f),H*.088f,H*.088f);

@@ -1,0 +1,100 @@
+<!doctype html><html lang="en"><head><meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"><meta name="theme-color" content="#061b1a"><title>The Understory | Spore Run</title><link rel="stylesheet" href="understory.css"><link rel="stylesheet" href="orchard.css?v=11"><style>
+#stage:has(#answer:not([hidden])) #letterbox section{bottom:max(12vh,calc(env(safe-area-inset-bottom) + 58px))}
+@media (max-height:510px){#stage:has(#answer:not([hidden])) #subtitle{font-size:15px;margin:2px 0;padding:3px}}
+#masterList,#wildList{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}#masterList button{color:#ffdb76;border-color:#e6b76480}#masterList button,#wildList button{flex:1;padding:5px;font-size:12px;line-height:1.2}
+#chart .wildPin{border-radius:50%;width:34px;min-height:34px;color:#312a20;background:#ffcc62;font-size:15px;padding:4px}
+#mapPanel .choices{flex-wrap:wrap}
+#relic{position:absolute;top:calc(var(--top) + 164px);left:50%;transform:translateX(-50%);width:min(410px,90%);border:1px solid #ffdc7d;background:linear-gradient(120deg,#082938ed,#0a413df2);padding:12px 18px;text-align:center;border-radius:16px;font-size:14px;pointer-events:none}
+#relic strong{display:block;font:24px Display;color:#ffe291}
+@media(max-height:550px){#relic{top:calc(var(--top) + 55px);width:36%;padding:6px;font-size:11px}#relic strong{font-size:15px}}
+@media(max-width:400px){#touch .act{gap:4px}#touch .act button{min-width:48px;padding:3px 6px;font-size:11px}#touch #listen{min-width:68px}}
+#touch #attack{position:absolute;bottom:62px;right:84px;min-width:77px;background:linear-gradient(#ffdc74,#ff9738);color:#391f16;border:2px solid #fff1bc;box-shadow:0 3px 0 #992e12;font-weight:900}
+#touch #dash{bottom:62px}
+#touch #attack:active{transform:translateY(3px);background:#fff6bc}
+#combo{position:absolute;top:42%;right:5%;pointer-events:none;font:clamp(18px,4vw,34px) Display;color:#ffe287;text-shadow:0 2px 4px #421115;transform:rotate(-6deg)}
+@media(pointer:coarse) and (min-height:511px){#stage #notice{bottom:calc(var(--bottom) + 122px)}}
+@media(max-height:510px){#stage #notice{max-width:38vw;bottom:8px;left:46%}}
+@media(max-height:510px){
+ #stage #combo{top:calc(var(--top) + 73px);right:calc(var(--right) + 76px);font-size:clamp(16px,3.1vw,24px)}
+ #stage #notice{bottom:calc(var(--bottom) + 1px);max-width:min(38vw,330px);padding:6px 10px}
+}
+@media(min-height:511px) and (max-width:540px){#stage #notice{bottom:calc(var(--bottom) + 126px)}}
+#frameInfo{display:block;text-align:center;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+#duel{position:absolute;top:calc(var(--top) + 55px);left:50%;transform:translateX(-50%);width:min(328px,54vw);border:1px solid #ffd59588;background:linear-gradient(110deg,#171827ef,#222036e6);border-radius:14px;padding:7px 14px 8px;pointer-events:none;box-shadow:0 4px 16px #30121c30;text-align:center}
+#duel div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#foeName{font:19px Display;letter-spacing:.02em}
+#foeHP{color:#ffc47b;font:900 13px Nun;font-variant-numeric:tabular-nums}
+#duel b{display:block;background:#ffffff1f;border-radius:5px;margin:3px 0;overflow:hidden}
+#duel i{display:block;transform-origin:left center}
+#health{height:7px;background:linear-gradient(90deg,#ee4529,#ffbd5a);transition:transform .14s}
+#timing{height:3px;background:#ffad5a}
+#duel[data-phase=counter] #timing,#duel[data-phase=dodge] #timing,#duel[data-phase=echo] #timing{background:#71ffed}
+#duel[data-phase=dodge],#duel[data-phase=echo]{border-color:#71ffed;color:#71ffed}
+#duelHint{display:block;font-size:12px;line-height:1.25}
+#stage.dueling #quest,#stage.dueling #guide{display:none}
+#stage.dueling #task{top:calc(var(--top) + 59px);right:auto;left:var(--left);color:#ffbc8a;letter-spacing:1px}
+#stage #touch .act #dash.lastCall,#stage #touch .act #attack.echo{background:#75ffe7;color:#003f41;box-shadow:0 0 16px #58fff4b3;border-color:white}
+@media(max-width:540px){#duel{top:calc(var(--top) + 94px);width:88vw}#stage.dueling #task{left:50%;transform:translateX(-50%);top:calc(var(--top) + 49px);white-space:nowrap}}
+@media(max-height:510px){#duel{top:calc(var(--top) + 48px);padding:4px 11px 5px}#duelHint{font-size:11px}#foeName{font-size:16px}#stage.dueling #task{top:calc(var(--top) + 48px)}}
+@media(prefers-reduced-motion:reduce){#health{transition:none}}
+@media(max-height:510px){#stage.dueling .wordmark{visibility:hidden}#stage.dueling #duel{top:var(--top);width:min(290px,39vw);left:43%}#stage.dueling #task{top:calc(var(--top) + 49px)}}
+@media(max-width:740px) and (max-height:510px){#stage.dueling #duel{top:calc(var(--top) + 46px);left:50%;width:52vw}}
+</style></head>
+<body><main id="stage">
+<canvas id="world" aria-label="The 3D Sonoran basin"></canvas>
+<section id="photo" hidden aria-label="Photo mode"><button id="exitPhoto" class="quiet">Back to game</button><div><small>Drag to orbit · P to return</small><button id="pose" class="quiet">Stand</button><button id="zoom" class="quiet">Close up</button><button id="snap">Save photo</button></div></section>
+<div id="vignette"></div>
+<section id="orchard" hidden aria-label="Bell Orchard">
+ <div id="oTop"><button id="oSound">Sound on</button><div><div id="oTag">East grove</div><strong>Bell Orchard</strong></div><button id="oPause">Pause</button></div>
+ <div id="oBars" hidden><span id="oHp"></span><span id="oWave"></span><span id="oScore"></span></div>
+ <div id="oCue" hidden></div>
+ <section id="oPanel"><div id="oKicker"></div><h2 id="oTitle"></h2><p id="oBody"></p><button id="oPlay" class="primary">Protect the seed</button><button id="oBack">Leave</button></section>
+ <div id="oControls" hidden><div id="oTip"></div><div id="oLanes"><button>Left</button><button>Center</button><button>Right</button></div><button id="oRing">Bell</button></div>
+</section>
+<header id="top"><a href="index.html" class="quiet">Menu</a><div class="wordmark"><img src="southwest-mushrooms.png" alt=""><div><small>Spore Run · Story Mode</small><strong>The Understory</strong></div></div><div class="tools"><button class="quiet" id="music" aria-label="Sound">♪</button><button id="mapBtn" class="quiet">Map</button><button id="photoBtn" class="quiet" aria-label="Photo mode" title="Photo mode (P)"><svg width="21" height="19" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="11" r="4"/></svg></button><button id="camera" class="quiet" aria-label="Switch camera">3RD</button></div></header>
+<section id="quest" aria-label="Current quest"><div class="side-label">CHAPTER 01 · THE SILENT BASIN</div><strong id="objective">Recover the basin’s echoes</strong><div id="pips" aria-label="Echoes collected"><i></i><i></i><i></i></div><small id="hint">Follow the three pillars of light.</small></section>
+<div id="guide" hidden><b>➤</b><span></span></div>
+<section id="duel" hidden aria-label="Opponent"><div><strong id="foeName"></strong><span id="foeHP"></span></div><b><i id="health"></i></b><b><i id="timing"></i></b><small id="duelHint"></small></section>
+<div id="task" hidden></div>
+<aside id="relic" hidden aria-live="polite"><strong id="relicName"></strong><span id="relicText"></span></aside><div id="burst" hidden></div>
+<section id="mapPanel" class="sheet" hidden><div class="paper"><span class="side-label">FIELD GUIDE · TAP A PLACE TO TRACK IT</span><h2 id="mapName">The basin</h2><div id="chart"></div><div id="wildList" hidden></div><div id="masterList" hidden></div><p id="mapText"></p><small id="frameInfo"></small><div class="choices"><a class="quiet" href="index.html">Main menu</a><button id="hollowTrip" hidden>Lantern Hollow</button><button class="quiet" id="graphics">Graphics · Auto</button><button id="mapBack">Resume</button><button id="quit" class="quiet">Leave challenge</button></div></div></section>
+<section class="sheet" id="results" hidden><div class="paper"><span class="side-label">BOSS RUSH · TWO GUARDIANS</span><h2 id="rank"></h2><p id="scoreline"></p><button id="returnJourney">Continue journey</button><button id="retry">Run again</button> <a class="quiet" href="index.html">Main menu</a></div></section>
+<section id="finish" class="sheet" hidden><div class="paper"><span class="side-label">THE UNDERSTORY · CHAPTER 02</span><h2 id="finalName"></h2><p id="lastLine"></p><div class="choices"><button id="onward">Continue journey</button><button id="other">Try the other path</button><a class="quiet" href="index.html">Menu</a><button id="restart" class="quiet">Replay story</button></div></div></section>
+<aside id="combo" hidden></aside>
+<section id="whistle" class="sheet" hidden><div class="paper"><span class="side-label">COPPER WASH · FIRST LIGHT</span><h2>One note missing</h2><p>The beast drops Pip’s whistle. Two notes ring out. From the dry well, someone plays the third.</p><button id="followNote">Follow the sound</button> <a class="quiet" href="index.html">Main menu</a></div></section>
+<div id="cross" hidden aria-hidden="true"></div><div id="notice" aria-live="polite"></div>
+<div id="touch" aria-label="On-screen controls" hidden><div id="stick" aria-label="Movement joystick"><i></i></div><div class="act"><button id="attack">ATTACK</button><button id="dash">DASH</button><button id="jump">JUMP</button><button id="listen" aria-label="Listen or interact">ACT</button></div></div>
+<section id="overlay"><div class="paper">
+ <span class="side-label">SPORE RUN · STORY OPTIONS</span>
+ <h1 id="headline">The <br>Understory</h1>
+ <p id="body">At midnight Inés cut power to the farm. Now the dry well is whistling the tune she taught her little brother. He’s been missing for three days.</p>
+ <button id="start" disabled>Loading chapter…</button>
+ <button class="quiet" id="rush" hidden>Boss Rush</button>
+ <button class="quiet" id="resume" hidden>Continue</button> <button id="watch" class="quiet" hidden>Replay earned film</button>
+ <label id="playbackMode"><input type="checkbox" id="liveScenes"> Use live 3D cutscenes</label>
+ <small id="how">Move with the stick or WASD. Drag to look. Space jumps, Shift dashes, J attacks, E acts and M opens the map.</small>
+</div></section>
+<section id="earned" hidden>
+ <div class="paper">
+ <span class="side-label">CHAPTER 01 COMPLETE · FILM UNLOCKED</span>
+ <h2>The Fourth<br>Light</h2>
+ <p>Three echoes brought the relay back to life. Watch what it found below.</p>
+ <button id="watchEarned">Watch the film</button>
+ <button id="continueEarned" class="quiet">Continue without watching</button>
+ </div>
+</section>
+<div id="letterbox" hidden><div></div><section aria-live="polite"><span id="shot">CHAPTER END</span><p id="subtitle"></p></section><div id="sceneControls"><button id="sceneSound" class="quiet" aria-pressed="true">Sound on</button><button id="skip" class="quiet">Skip scene</button></div><div></div></div>
+<section id="decision" hidden><div class="paper"><span class="side-label">CHAPTER 02 · BELOW THE PUMPS</span><h2>One line. Two lives.</h2><p>The rescue line can reach Inés, but the crew will have to start the winch. Its vibration wakes the Heart. Or you can cut the line and carry the air down yourself.</p><div class="choices"><a class="quiet" href="index.html">Menu</a><button data-choice="tell">Signal the crew</button><button data-choice="follow">Dive alone</button></div><p id="outcome" aria-live="polite"></p><button id="replay" class="quiet" hidden>Replay the chapter</button></div></section>
+<section id="reelView" aria-label="Story film" hidden>
+<video id="reel" playsinline preload="none" aria-label="Captioned story film"></video>
+<div id="reelActions"><button id="reelSound" class="quiet" aria-pressed="true">Sound on</button><button id="reelSkip" class="quiet">Skip film</button></div>
+</section>
+<button hidden id="answer" style="position:absolute;bottom:max(6px,calc(env(safe-area-inset-bottom) + 4px));min-height:43px;padding:8px 22px;left:50%;transform:translateX(-50%);z-index:7;white-space:nowrap">Whistle back</button><div id="sceneFade" aria-hidden="true"></div>
+</main><script src="spore-sprite.js"></script><script type="module">
+if(parent===window)location.replace('./playtest');
+else import('./signal-world.js?v=18b').catch(e=>{
+ parent.postMessage('ready',location.origin);const button=document.getElementById('start');
+ button.textContent='Retry chapter';button.disabled=false;button.onclick=()=>location.reload();
+ document.getElementById('how').textContent='Could not load 3D. '+e.message.slice(0,200);
+});
+</script></body></html>

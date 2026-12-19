@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Spore Run · The Last Signal | Playtest</title><meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Race across five Southwest Mushrooms worlds, chase golden spores and take on the dust devil. Play free on phone or desktop."><meta property="og:image" content="cover.webp">
+<meta name="theme-color" content="#082d36">
+<link rel="icon" type="image/png" href="southwest-mushrooms.png">
+<link rel="preload" href="cover.webp" as="image" media="(min-aspect-ratio: 801/1000)"><link rel="preload" href="logo.webp" as="image">
+<link rel="preload" as="image" href="portrait.webp" media="(max-aspect-ratio: 4/5)"><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="signal.css?v=6"></head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>
+<symbol id="vol" viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></symbol>
+<symbol id="small" viewBox="0 0 24 24"><path d="M8 4v5H3m18 0h-5V4M8 20v-5H3m18 0h-5v5"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path fill="currentColor" d="M6.5 4h11q0 12-5.5 12T6.5 4M10 20h4l2 1H8z"/><path d="M6 6H2q.4 7 6.5 7M18 6h4q-.4 7-6.5 7m-4.5 2v5"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1zM12 6v14"/></symbol>
+<symbol id="playicon" viewBox="0 0 24 24"><path fill="currentColor" d="m6 3 14 9-14 9z"/></symbol>
+<symbol id="pauseicon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="5"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C7 17 1 13 1 8a6 6 0 0 1 11-3A6 6 0 0 1 23 8c0 5-6 9-11 13Z" fill="currentColor"/></symbol>
+<symbol id="orb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffad17" stroke="#ffed6b"/><path fill="#fffcc0" stroke="none" d="m12 4 2.3 5.7L20 12l-5.7 2.3L12 20l-2.3-5.7L4 12l5.7-2.3z"/></symbol>
+<symbol id="mapicon" viewBox="0 0 24 24"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></symbol>
+<symbol id="shirt" viewBox="0 0 24 24"><path d="M8 3q4 7 8 0l6 3-2 6-3-1v10H7V11l-3 1-2-6Z"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 .9-5 5 1.2 7L12 18l-6.2 3.4 1.2-7-5-5 7-.9Z" fill="currentColor" stroke-width="1.4"/></symbol>
+</defs></svg>
+<main id="screen">
+<section id="home" aria-label="Main menu">
+<div id="art"></div><div id="shade"></div><div id="pollen"></div>
+<div class="brand"><img src="southwest-mushrooms.png" alt="Southwest Mushrooms"></div>
+<div class="menu">
+<h1 aria-label="Spore Run"><img src="logo.webp" alt="Spore Run" draggable="false"></h1>
+<div class="actions">
+<button class="gold" id="play" data-a="continue"><svg><use href="#playicon"/></svg><span id="continueLabel">Start journey</span></button>
+<button id="routeLine" title="Open journey" data-a="journal"><span id="chapterName"></span><span id="progressDots"></span></button>
+<div class="pair quick"><button data-a="strike">Combat</button><button data-a="atlas">Arcade</button><button data-a="journal">Chapters</button></div>
+<div class="pair minor"><button data-a="daily" id="daily">Daily race</button><button data-a="hollow" id="hollow">Hollow</button><button data-a="closet">Outfits</button></div>
+</div></div>
+</section>
+<canvas id="land" hidden aria-label="Harvest run. Move left and right, jump to clear crates."></canvas>
+<div id="hud" hidden>
+<div class="scoreboard"><div id="hearts"></div><div id="score">0</div></div>
+<div class="mission"><img id="specimen" alt=""><div><div id="species"></div><div id="quota"></div></div><div class="line"><div id="distance"></div></div></div>
+<div class="charge"><svg><use href="#orb"/></svg><div class="bar"><div id="energy"></div></div><span id="power">0/10</span></div>
+<div id="combo" hidden></div><div id="cue"></div>
+<div id="bells"></div><div id="pace" hidden></div><div id="tips"></div>
+</div>
+<div id="touchControls" role="group" aria-label="Touch controls" hidden>
+  <div class="steering">
+    <button type="button" data-move="-1" aria-label="Move left">‹</button>
+    <button type="button" data-move="1" aria-label="Move right">›</button>
+  </div>
+  <button type="button" data-move="2" aria-label="Slam">SLAM</button>
+  <button type="button" data-move="0" aria-label="Jump"><span aria-hidden="true">↑</span> JUMP</button>
+</div>
+<div class="toolbar">
+<button class="homeOnly" data-a="records" aria-label="Records" title="Records"><svg class="yellow"><use href="#cup"/></svg></button>
+<button class="homeOnly" data-a="help" aria-label="How to play" title="How to play"><svg><use href="#book"/></svg></button>
+<button id="sound" data-a="sound" aria-label="Mute sound"><svg><use href="#vol"/></svg></button>
+<button id="expand" data-a="expand" aria-label="Full screen"><svg><use href="#full"/></svg></button>
+<button id="pause" hidden data-a="pause" aria-label="Pause"><svg><use href="#pauseicon"/></svg></button>
+</div>
+<section hidden id="atlas" aria-label="World map">
+<div id="vista"><div id="pins"></div></div>
+<div class="maphead"><button data-a="home" aria-label="Main menu"><svg><use href="#x"/></svg></button><h2>Arcade map</h2><button data-a="closet" id="tally"></button></div>
+<div class="dock"><div id="choices"></div><div class="info"><img id="target" alt=""><div><div id="levelname"></div><div id="objective"></div></div></div><button class="gold" data-a="launch" id="launch">Start</button></div>
+</section>
+<div id="overlay" hidden><section role="dialog" aria-modal="true" aria-labelledby="heading" id="box"></section></div>
+</main>
+<section id="travel" hidden><div><strong>Spore Run</strong><p id="travelText">Entering the basin…</p><button data-a="cancel">Main menu</button></div></section>
+<script src="journey.js"></script><script src="signal.js?v=18" defer></script>
+</body></html>
