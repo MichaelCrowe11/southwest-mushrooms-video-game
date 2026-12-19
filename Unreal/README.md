@@ -33,3 +33,9 @@ Gamepad uses both sticks and bottom, right and left face buttons. Touch uses low
     done
 
 These tests run the rules without Unreal. They model checkpoint restores in memory. Actual disk saves, UE compilation, packaging, rendering and streaming require engine testing. The five runs currently share scenery with different pickup layouts, speeds and quotas. Character meshes are geometric stand-ins. The web films, cosmetics and iOS distribution are outside this build.
+
+## Combat
+
+Press J or the top gamepad face button. Touch users can tap ATTACK on the right. Chain three presses to jab, cross and spin. Attack during a jump to slam or just after a dash for a hook. Strike a barrier as it reaches you, or hit a guardian during the open-eye window. E remains available for the ranged pulse. The Copper Wash prologue is currently exclusive to the web playtest.
+
+Strike.h runs at 60 Hz. Run python3 Tools/export_strike.py to print its browser module. Check Tests/Strike.cpp, Tests/Campaign.cpp and Tests/Run.cpp with a C++20 compiler. These checks cover portable simulation only. The actor, camera, input and UI changes still need an Unreal Editor build and device test.

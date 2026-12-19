@@ -37,7 +37,7 @@ private:
  void SaveProgress();
  ACameraActor* Lens=nullptr;
  AStaticMeshActor *Hero=nullptr,*Pip=nullptr,*Target=nullptr,*Wave=nullptr,*Eye=nullptr;
- TArray<AStaticMeshActor*> Plates,Legs;
+ TArray<AStaticMeshActor*> Plates,Legs,Hands;
  FVector2D Screen{1280,720};
  bool Held[5]={};
  float Yaw=0;
