@@ -104,3 +104,16 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+
+  spore-run-unreal-iphone:
+    name: Spore Run Unreal 5.6 iPhone compile
+    instance_type: mac_mini_m2
+    max_build_duration: 55
+    environment:
+      xcode: latest
+    scripts:
+      - name: Check Apple SDK, build Unreal editor and compile iPhone target
+        script: bash Unreal/ci/cloud-mac.sh
+    artifacts:
+      - build/unreal/check.log
+      - Unreal/Saved/Logs/*.log
