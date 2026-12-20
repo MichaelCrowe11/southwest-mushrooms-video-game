@@ -80,14 +80,10 @@ if [[ -e "$dest" && -n "$(ls -A "$dest" 2>/dev/null)" ]]; then
 fi
 mkdir -p "$dest"
 python3 - "$engine/Engine" "$root" "$dest" <<'PY'
-import subprocess,sys
+import sys
 sys.path.insert(0,sys.argv[2])
-from Tools.ios_package import command,verify
-engine,root,dest=sys.argv[1],sys.argv[2],sys.argv[3]
-project=root+'/SporeRun.uproject'
-subprocess.run(command(engine,project,dest,config='Shipping',distribution=True),check=True,cwd=root)
-package=verify(dest)
-print('Verified package layout:',package)
+from Tools.ios_release import package
+print('Verified package layout:', package(*sys.argv[1:4]))
 PY
 ipa="$(find "$dest" -name '*.ipa' -type f -print -quit)"
 if [[ -z "$ipa" ]]; then

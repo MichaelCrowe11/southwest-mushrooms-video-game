@@ -72,3 +72,40 @@ with TemporaryDirectory() as tmp:
         except ValueError:pass
         else:raise AssertionError('invalid device selector accepted')
 print('Mocked app and IPA device deployments passed, including signature rejection')
+
+# Test export-only behavior with a synthetic Xcode archive and a mock exporter.
+from Tools.ios_release import export_ipa, profile_identity, next_build
+from datetime import datetime
+now=datetime(2026,12,20)
+team='Q1W2E3R4T5'
+uuid='10000000-0000-0000-0000-000000000001'
+prov=dict(TeamIdentifier=[team],ApplicationIdentifierPrefix=[team],Platform=['iOS'],
+          ExpirationDate=datetime(2027,1,1),UUID=uuid,
+          Entitlements={'get-task-allow':False,'application-identifier':team+'.'+BUNDLE})
+assert profile_identity(prov,now)==(team,uuid)
+for bad in [dict(prov,ProvisionedDevices=['test']),dict(prov,ExpirationDate=now),
+            dict(prov,ProvisionsAllDevices=True),dict(prov,ApplicationIdentifierPrefix=['OTHER'])]:
+    assert profile_identity(bad,now) is None
+assert next_build('10.0.1')=='11'
+with TemporaryDirectory() as d:
+    base=Path(d)
+    arc=base/'Spore Run.xcarchive'
+    arc.mkdir()
+    (arc/'Info.plist').write_bytes(plistlib.dumps(dict(ApplicationProperties=dict(
+        CFBundleIdentifier=BUNDLE,CFBundleShortVersionString='1.0.0',CFBundleVersion='11'))))
+    def mock_export(argv,check):
+        assert check and argv[:2]==['xcodebuild','-exportArchive']
+        options=plistlib.loads(Path(argv[argv.index('-exportOptionsPlist')+1]).read_bytes())
+        assert options['provisioningProfiles']=={BUNDLE:uuid}
+        assert options['method']=='app-store-connect' and options['destination']=='export'
+        dest=Path(argv[argv.index('-exportPath')+1])
+        dest.mkdir()
+        with ZipFile(dest/'SporeRun.ipa','w') as archive:
+            prefix='Payload/SporeRun.app/'
+            archive.writestr(prefix+'Info.plist',plistlib.dumps(info))
+            for n in names:archive.writestr(prefix+n,b'x')
+    try:export_ipa(base,team,uuid,'12',mock_export)
+    except ValueError:pass
+    else:raise AssertionError('wrong archive build was exported')
+    assert export_ipa(base,team,uuid,'11',mock_export).is_file()
+print('Mock Xcode export, profile selection and build-number checks passed')
