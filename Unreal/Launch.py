@@ -29,13 +29,17 @@ target,build,editor={
 }[platform.system()]
 builder=engine/'Build/BatchFiles'/build
 exe=engine/'Binaries'/target/editor
-for item in (builder,exe):
- if not item.is_file():sys.exit(f'Missing {item}')
+if not builder.is_file():sys.exit(f'Missing {builder}')
+source_mac=target=='Mac' and not (engine/'Build/InstalledBuild.txt').exists()
+if not source_mac and not exe.is_file():sys.exit(f'Missing {exe}')
 if a.device is not None:
  from Tools.ios_device import preflight,install
  preflight(a.device)
 project=str(root/'SporeRun.uproject')
-subprocess.run([str(builder),'SporeRunEditor',target,'Development','-Project='+project,'-WaitMutex'],check=True,cwd=root)
+editor_args=[str(builder),'SporeRunEditor',target,'Development','-Project='+project,'-WaitMutex']
+if source_mac:editor_args.extend(['-buildubt','-buildscw'])
+subprocess.run(editor_args,check=True,cwd=root)
+if not exe.is_file():sys.exit(f'Missing editor after build: {exe}')
 cmd=[str(exe),project,'/Engine/Maps/Entry','-game','-log']
 if a.smoke or a.archive or a.ios:
  with tempfile.TemporaryDirectory() as tmp:

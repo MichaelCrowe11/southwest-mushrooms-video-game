@@ -17,6 +17,9 @@ with TemporaryDirectory() as tmp:
     root=Path(tmp)
     args=command('/UE/Engine','/path with space/SporeRun.uproject',root)
     assert '-platform=IOS' in args and '-package' in args and '-project=/path with space/SporeRun.uproject' in args
+    shipping=command('/UE/Engine','/path with space/SporeRun.uproject',root,config='Shipping',distribution=True)
+    assert shipping[0]=='/UE/Engine/Build/BatchFiles/RunUAT.sh'
+    assert '-distribution' in shipping and '-clientconfig=Shipping' in shipping
     app=root/'Payload'/'SporeRun.app'
     app.mkdir(parents=True)
     (app/'Info.plist').write_bytes(plistlib.dumps(info))

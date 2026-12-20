@@ -79,7 +79,7 @@ if [[ -e "$dest" && -n "$(ls -A "$dest" 2>/dev/null)" ]]; then
     exit 65
 fi
 mkdir -p "$dest"
-python3 - "$engine" "$root" "$dest" <<'PY'
+python3 - "$engine/Engine" "$root" "$dest" <<'PY'
 import subprocess,sys
 sys.path.insert(0,sys.argv[2])
 from Tools.ios_package import command,verify
