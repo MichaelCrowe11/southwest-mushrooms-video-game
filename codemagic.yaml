@@ -234,7 +234,7 @@ workflows:
         script: |
           set -euo pipefail
           git cat-file -e 8e71a0781b2f2f20d06db2294cddb0ade4ff9e7b^{commit} || git fetch --depth=1 origin 8e71a0781b2f2f20d06db2294cddb0ade4ff9e7b
-          git cat-file -e fcc02d0b13b5bf2b6b25d2a29cb5ef121e3ee199^{commit} || git fetch --depth=1 origin fcc02d0b13b5bf2b6b25d2a29cb5ef121e3ee199
+          git cat-file -e aa3732e88978603d22cb8c162038e92ed05a8895^{commit} || git fetch --depth=1 origin aa3732e88978603d22cb8c162038e92ed05a8895
           python3 Unreal/ci/restore_release.py
       - name: Build the matching Unreal packaging tools and sign the archive
         script: |

@@ -13,7 +13,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 COMMITS = {'shipping': '8e71a0781b2f2f20d06db2294cddb0ade4ff9e7b',
-           'cook': 'fcc02d0b13b5bf2b6b25d2a29cb5ef121e3ee199'}
+           'cook': 'aa3732e88978603d22cb8c162038e92ed05a8895'}
 SHIPPING_DIGEST = 'c5c93f1763068a660c188c0c0f4743d9242ad4de9513bb5d4af5055309f40034'
 PRODUCTS = {'shipping': 'Unreal/Binaries/IOS', 'cook': 'Unreal/Saved/Cooked/IOS'}
 
