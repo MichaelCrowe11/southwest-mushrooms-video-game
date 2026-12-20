@@ -1,10 +1,18 @@
-# Spore Run | Unreal Engine 5.6
+# Spore Run | Unreal Engine 5.9
+
+## Separate Unreal 5.9 iOS trial
+
+This branch is based on the 5.6 project and does not change `spore-run-unreal`. The source reference is [Epic's 5.9.0 release](https://github.com/UnrealEngine/UnrealEngine/releases/tag/5.9.0-release), tag `5.9.0-release`, commit `3eff67728f3af055923319b71972e86b39cc77bd`. Download or use the engine only after the owner confirms the applicable [Unreal Engine EULA](https://www.unrealengine.com/eula). Do not put the engine, credentials, provisioning, or private distribution URLs in this game repository. Public source access does not provide a ready-to-run Mac build.
+
+1. On a licensed Mac host, set `UE_ROOT` to an installed UE 5.9 engine with the Mac editor, iOS platform, UAT, and iOS support. On Codemagic select Xcode 26.6 and verify the iOS SDK and Metal toolchain. Epic recommends Xcode 26.1.1 and states 26.0 as the minimum for iOS on UE 5.9; this project's 26.6 compatibility is unverified.
+2. Run `spore-run-unreal-iphone-compile-59` first, or `bash Unreal/ci/cloud-mac.sh compile` on the prepared Mac. This is unsigned: editor compile, first tick, then native iOS target. No successful completion can be inferred from the earlier portable check. Do not try a full cold engine build inside a free Mac run without verifying the available minutes, disk, and installed engine approach.
+3. Only after that passes, run `spore-run-unreal-iphone-59` with the existing Apple integration. Compare the resulting IPA, processed TestFlight build and tester group. Nothing here releases to the public App Store.
 
 The native C++ campaign uses one HUD, a procedural scene and one local SaveGame slot. New players recover the whistle in Copper Wash. The route starts at Sonoran Sunrise, follows Pip through The Silent Basin and Below the Pumps, then runs The Grow Room, Moonlight Market, Glow Caverns and Dust Devil Gorge before The Two Guardians. The web release remains at https://spore-run.yellow-block-3adc.workers.dev/ with independent browser saves.
 
 ## Build and verification
 
-Use an installed UE 5.6 distribution, its supported C++ toolchain and Python 3.10+. Run from Unreal/ with UE_ROOT set to the directory containing Engine. Alternatively pass --ue with that directory.
+Use an installed UE 5.9 distribution, its supported C++ toolchain and Python 3.10+. Run from Unreal/ with UE_ROOT set to the directory containing Engine. Alternatively pass --ue with that directory.
 
     python3 Launch.py --smoke
     python3 Launch.py
@@ -14,7 +22,7 @@ The first command builds SporeRunEditor and checks for a first-tick marker in a 
 
 ## Streaming preview
 
-Windows and Linux targets enable Pixel Streaming 2. On a GPU host with a compatible hardware encoder, run matching UE 5.6 Pixel Streaming Infrastructure with the streamer listener on localhost port 8888. Then run the following and open the signalling server's player page.
+Windows and Linux targets enable Pixel Streaming 2. On a GPU host with a compatible hardware encoder, run matching UE 5.9 Pixel Streaming Infrastructure with the streamer listener on localhost port 8888. Then run the following and open the signalling server's player page.
 
     python3 Launch.py --stream
 
@@ -43,10 +51,10 @@ Strike.h runs at 60 Hz. Run python3 Tools/export_strike.py to print its browser 
 
 ## Development build for iPhone
 
-Use a Mac with an installed Unreal Engine 5.6 including the iOS platform and a compatible Xcode, an Apple development identity and a registered device profile for com.crowelogic.sporerun. Set the Apple team in your local Xcode signing settings. Keep the signing assets outside this repository. The project uses the existing bundle ID, so install on a test device where replacing an older Spore Run build is safe. Browser and Unreal saves are independent.
+Use a Mac with an installed Unreal Engine 5.9 including the iOS platform and a compatible Xcode, an Apple development identity and a registered device profile for com.crowelogic.sporerun. Set the Apple team in your local Xcode signing settings. Keep the signing assets outside this repository. The project uses the existing bundle ID, so install on a test device where replacing an older Spore Run build is safe. Browser and Unreal saves are independent.
 
     python3 Tests/Packaging.py
-    python3 Launch.py --ue "/Users/Shared/Epic Games/UE_5.6" --ios ../SporeDevice
+    python3 Launch.py --ue "/Users/Shared/Epic Games/UE_5.9" --ios ../SporeDevice
 
 The launcher runs a macOS editor smoke test before cooking a Development package. It checks the device platform, executable, bundle, content container and signing file layout in a staged app or IPA. This structural check does not validate a signature or verify performance. Install with Xcode, inspect signing, and run a Metal frame capture on an iPhone. No App Store upload or Pixel Streaming server is involved.
 
@@ -60,11 +68,11 @@ Tests/Echo.cpp covers the timing boundaries, escape distance, rapid inputs and a
 
 ## Install and launch on a paired iPhone
 
-Run this from Unreal on a Mac after setting up Unreal 5.6 with the iOS platform and Apple development signing for the registered phone. Unlock the phone, trust the Mac and enable Developer Mode. Use a test device where the current Spore Run app can be replaced. The existing bundle ID is shared. List devices, then use the desired device name or identifier in the second command.
+Run this from Unreal on a Mac after setting up Unreal 5.9 with the iOS platform and Apple development signing for the registered phone. Unlock the phone, trust the Mac and enable Developer Mode. Use a test device where the current Spore Run app can be replaced. The existing bundle ID is shared. List devices, then use the desired device name or identifier in the second command.
 
     xcrun devicectl list devices
     python3 Launch.py --ios "../SporeDevice-$(date +%Y%m%d-%H%M%S)" --device "My iPhone"
 
-The launcher looks for UE_ROOT or /Users/Shared/Epic Games/UE_5.6. Use --ue for another location. It checks device access before compiling, then tests editor startup, cooks the project, verifies the package layout, arm64 slice and code signature, installs, and requests launch. Xcode accepting a launch does not confirm that the first game frame rendered. Verify the Copper Wash opening on the phone. Omit --device to package only. No credentials or signing assets should be committed.
+The launcher looks for UE_ROOT or /Users/Shared/Epic Games/UE_5.9. Use --ue for another location. It checks device access before compiling, then tests editor startup, cooks the project, verifies the package layout, arm64 slice and code signature, installs, and requests launch. Xcode accepting a launch does not confirm that the first game frame rendered. Verify the Copper Wash opening on the phone. Omit --device to package only. No credentials or signing assets should be committed.
 
 The hosted Mac workflow checks portable game code across two Apple SDKs. The engine steps run only if Unreal is installed. A green portable check alone does not produce an app.
