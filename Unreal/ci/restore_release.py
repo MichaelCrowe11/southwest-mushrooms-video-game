@@ -12,7 +12,9 @@ from urllib.parse import urlsplit
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-COMMIT = '8e71a0781b2f2f20d06db2294cddb0ade4ff9e7b'
+COMMITS = {'shipping': '8e71a0781b2f2f20d06db2294cddb0ade4ff9e7b',
+           'cook': 'fcc02d0b13b5bf2b6b25d2a29cb5ef121e3ee199'}
+SHIPPING_DIGEST = 'c5c93f1763068a660c188c0c0f4743d9242ad4de9513bb5d4af5055309f40034'
 PRODUCTS = {'shipping': 'Unreal/Binaries/IOS', 'cook': 'Unreal/Saved/Cooked/IOS'}
 
 
@@ -41,7 +43,7 @@ def unpack(stream, product, root):
 
 def restore(product, directory, key):
     link = os.environ[product.upper()+'_ZIP_URL']
-    expected = os.environ[product.upper()+'_CMS_SHA256']
+    expected = SHIPPING_DIGEST if product == 'shipping' else os.environ['COOK_CMS_SHA256']
     if urlsplit(link).scheme != 'https':
         raise ValueError('HTTPS is required')
     path = directory/(product+'.cms')
@@ -51,7 +53,7 @@ def restore(product, directory, key):
             raise ValueError('Unsafe redirect')
         shutil.copyfileobj(src,out)
     with zipfile.ZipFile(bundle) as z:
-        if z.read('commit.txt').decode().strip()!=COMMIT:
+        if z.read('commit.txt').decode().strip()!=COMMITS[product]:
             raise ValueError('Unexpected source commit')
         with z.open(path.name) as src,path.open('xb') as out:
             shutil.copyfileobj(src,out)
@@ -68,8 +70,10 @@ def restore(product, directory, key):
 
 
 def main():
-    subprocess.run(['git','diff','--quiet',COMMIT,'HEAD','--','Unreal/Source','Unreal/Config',
-                    'Unreal/Content','Unreal/SporeRun.uproject','Unreal/Build'],cwd=ROOT,check=True)
+    for commit in COMMITS.values():
+        subprocess.run(['git','diff','--quiet',commit,'HEAD','--','Unreal/Source','Unreal/Config',
+                        'Unreal/Content','Unreal/SporeRun.uproject','Unreal/Build',
+                        'Unreal/ci/transfer.crt'],cwd=ROOT,check=True)
     with TemporaryDirectory() as d:
         key=Path(d)/'temporary.pem'
         key.write_text(os.environ.pop('SPORE_TRANSFER_PEM'))

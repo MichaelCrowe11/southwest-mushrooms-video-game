@@ -37,7 +37,7 @@ def run_test(work):
             assert tar.wait() == 0
         fixture = work / (product + '.zip')
         with ZipFile(fixture, 'w') as z:
-            z.writestr('commit.txt', release.COMMIT + '\n')
+            z.writestr('commit.txt', release.COMMITS[product] + '\n')
             z.write(sealed, sealed.name)
         link = 'https://fixture.invalid/' + fixture.name
         def local_fixture(url, timeout):
@@ -47,7 +47,7 @@ def run_test(work):
             return stream
         env = {product.upper() + '_ZIP_URL': link,
                product.upper() + '_CMS_SHA256': sha256(sealed.read_bytes()).hexdigest()}
-        with patch.object(release, 'ROOT', target), patch.object(release.urllib.request, 'urlopen', local_fixture), patch.dict(os.environ, env):
+        with patch.object(release, 'SHIPPING_DIGEST', env[product.upper() + '_CMS_SHA256']), patch.object(release, 'ROOT', target), patch.object(release.urllib.request, 'urlopen', local_fixture), patch.dict(os.environ, env):
             with TemporaryDirectory(dir=work) as tmp:
                 release.restore(product, Path(tmp), key)
             for item in files.iterdir():
@@ -55,6 +55,7 @@ def run_test(work):
                 assert item.read_bytes() == restored.read_bytes()
                 assert (item.stat().st_mode & 0o111) == (restored.stat().st_mode & 0o111)
             with TemporaryDirectory(dir=work) as tmp:
+                release.SHIPPING_DIGEST = '0' * 64
                 os.environ[product.upper() + '_CMS_SHA256'] = '0' * 64
                 try:
                     release.restore(product, Path(tmp), key)
