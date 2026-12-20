@@ -1,6 +1,21 @@
 #!/bin/bash
-# Manual cloud job. Never fall back to the Godot or web project.
+# Cloud Mac entry point for the native Unreal project. Never fall back to
+# the Godot or web project.
+#
+# Usage:
+#   bash ci/cloud-mac.sh           Compile check only (default). Fails with
+#                                  UE_MISSING / exit 78 when no engine exists.
+#   bash ci/cloud-mac.sh package   Full native iOS package: smoke test, then
+#                                  BuildCookRun (Shipping, distribution) into
+#                                  an IPA, verified for bundle id, device
+#                                  platform, cooked data, signature and an
+#                                  arm64 executable before it is reported.
 set -euo pipefail
+mode="${1:-compile}"
+if [[ "$mode" != "compile" && "$mode" != "package" ]]; then
+    echo "Unknown mode: $mode (expected compile or package)" >&2
+    exit 64
+fi
 cd "$(dirname "$0")/.."
 root="$PWD"
 out="${CM_BUILD_DIR:-$PWD/..}/build/unreal"
@@ -35,5 +50,49 @@ if (v['MajorVersion'],v['MinorVersion'])!=(5,6):
     sys.exit('The installed Unreal version does not match Spore Run 5.6')
 PY
 python3 Launch.py --ue "$engine" --smoke
-"$engine/Engine/Build/BatchFiles/Mac/Build.sh" SporeRun IOS Development "-Project=$root/SporeRun.uproject" -WaitMutex
-echo "UE_IOS_COMPILED: iPhone target compiled. This workflow does not sign or publish."
+if [[ "$mode" == "compile" ]]; then
+    "$engine/Engine/Build/BatchFiles/Mac/Build.sh" SporeRun IOS Development "-Project=$root/SporeRun.uproject" -WaitMutex
+    echo "UE_IOS_COMPILED: iPhone target compiled. Compile mode does not sign or publish."
+    exit 0
+fi
+# Package mode: cook, stage and archive a signed distribution IPA, then
+# verify the artifact before claiming anything was built.
+dest="$out/package"
+if [[ -e "$dest" && -n "$(ls -A "$dest" 2>/dev/null)" ]]; then
+    echo "Package directory $dest is not empty; refusing to overwrite." >&2
+    exit 65
+fi
+mkdir -p "$dest"
+python3 - "$engine" "$root" "$dest" <<'PY'
+import subprocess,sys
+sys.path.insert(0,sys.argv[2])
+from Tools.ios_package import command,verify
+engine,root,dest=sys.argv[1],sys.argv[2],sys.argv[3]
+project=root+'/SporeRun.uproject'
+subprocess.run(command(engine,project,dest,config='Shipping',distribution=True),check=True,cwd=root)
+package=verify(dest)
+print('Verified package layout:',package)
+PY
+ipa="$(find "$dest" -name '*.ipa' -type f -print -quit)"
+if [[ -z "$ipa" ]]; then
+    echo "UE_PACKAGE_MISSING: BuildCookRun finished but no IPA was produced." >&2
+    exit 70
+fi
+# Confirm the packaged executable is a native arm64 Mach-O and the
+# signature verifies, before the IPA is reported as built.
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+unzip -q "$ipa" -d "$work/ipa"
+app="$(find "$work/ipa/Payload" -maxdepth 1 -name '*.app' -type d -print -quit)"
+exe="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+if [[ "$bundle" != "com.crowelogic.sporerun" ]]; then
+    echo "UE_BUNDLE_MISMATCH: packaged bundle id is $bundle" >&2
+    exit 71
+fi
+xcrun lipo "$app/$exe" -verify_arch arm64
+codesign --verify --deep --strict "$app"
+cp "$ipa" "$out/SporeRun.ipa"
+echo "UE_IPA_BUILT: $out/SporeRun.ipa"
+ls -lh "$out/SporeRun.ipa"
+shasum -a 256 "$out/SporeRun.ipa"

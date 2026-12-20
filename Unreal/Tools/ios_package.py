@@ -5,11 +5,18 @@ from zipfile import ZipFile
 
 BUNDLE='com.crowelogic.sporerun'
 
-def command(engine,project,out):
-    return [str(Path(engine)/'Build/BatchFiles/RunUAT.sh'),'BuildCookRun',
-            '-project='+str(project),'-platform=IOS','-clientconfig=Development',
+def command(engine,project,out,config='Development',distribution=False):
+    if config not in ('Development','Shipping'):
+        raise ValueError('Unsupported iOS client config: '+config)
+    args=[str(Path(engine)/'Build/BatchFiles/RunUAT.sh'),'BuildCookRun',
+            '-project='+str(project),'-platform=IOS','-clientconfig='+config,
             '-map=/Engine/Maps/Entry','-noP4','-unattended','-build','-cook',
             '-stage','-pak','-package','-archive','-archivedirectory='+str(out)]
+    if distribution:
+        if config!='Shipping':
+            raise ValueError('Distribution packaging requires the Shipping config')
+        args.append('-distribution')
+    return args
 
 def check_app(info,names):
     if info.get('CFBundleIdentifier')!=BUNDLE:

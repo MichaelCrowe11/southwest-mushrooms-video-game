@@ -106,14 +106,25 @@ workflows:
         submit_to_app_store: false
 
   spore-run-unreal-iphone:
-    name: Spore Run Unreal 5.6 iPhone compile
+    name: Spore Run Unreal 5.6 native iOS TestFlight
     instance_type: mac_mini_m2
-    max_build_duration: 55
+    max_build_duration: 120
+    integrations:
+      app_store_connect: crowe_app_store_connect
     environment:
-      xcode: latest
+      xcode: 16.4
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.crowelogic.sporerun
     scripts:
-      - name: Check Apple SDK, build Unreal editor and compile iPhone target
-        script: bash Unreal/ci/cloud-mac.sh
+      - name: Build, cook, sign and verify native Unreal IPA
+        script: bash Unreal/ci/cloud-mac.sh package
     artifacts:
       - build/unreal/check.log
+      - build/unreal/SporeRun.ipa
       - Unreal/Saved/Logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
