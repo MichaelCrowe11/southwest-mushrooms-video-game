@@ -80,4 +80,4 @@ Run this from Unreal on a Mac after setting up Unreal 5.9 with the iOS platform 
 
 The launcher looks for UE_ROOT or /Users/Shared/Epic Games/UE_5.9. Use --ue for another location. It checks device access before compiling, then tests editor startup, cooks the project, verifies the package layout, arm64 slice and code signature, installs, and requests launch. Xcode accepting a launch does not confirm that the first game frame rendered. Verify the Copper Wash opening on the phone. Omit --device to package only. No credentials or signing assets should be committed.
 
-The hosted Mac workflow checks portable game code across two Apple SDKs. The engine steps run only if Unreal is installed. A green portable check alone does not produce an app.
+The hosted Mac workflow checks portable game code on macOS 26 for Mac and arm64 iPhoneOS. The engine steps run only if Unreal is installed. A green portable check alone does not produce an app.
