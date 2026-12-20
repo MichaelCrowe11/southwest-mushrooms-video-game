@@ -1,0 +1,34 @@
+name: Unreal 5.9 free Mac capacity check
+on:
+  workflow_dispatch:
+  push:
+    branches: [spore-run-unreal-59]
+    paths:
+      - .github/workflows/unreal-59-free-mac.yml
+permissions:
+  contents: read
+jobs:
+  mac-capacity:
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check standard Mac capacity without downloading Unreal
+        shell: bash
+        run: |
+          set +e
+          log="$(mktemp)"
+          bash Unreal/ci/bootstrap-59-mac.sh --preflight "$RUNNER_TEMP" >"$log" 2>&1
+          code=$?
+          set -e
+          cat "$log"
+          if [[ "$code" == "78" ]] && grep -q '^UE_HOST_CAPACITY:' "$log"; then
+            echo "STANDARD_MAC_CAPACITY_INSUFFICIENT: no engine downloaded, no native build attempted."
+            exit 0
+          fi
+          if [[ "$code" == "0" ]]; then
+            echo "STANDARD_MAC_PREFLIGHT_PASSED: no engine downloaded, no native build attempted."
+          fi
+          exit "$code"
