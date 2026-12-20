@@ -285,7 +285,7 @@ void ABasinHUD::Tick(float Dt){
  Target->SetActorHiddenInGame(Road||Journey.waiting||Run.battle()||Scene||Run.act==Act::Ending);
  Target->SetActorLocation(FVector(Goal.x,Goal.y,90+20*FMath::Sin(Run.time*4)));
  Eye->SetActorHiddenInGame(!Run.battle());
- for(auto* Child:Eye->GetRootComponent()->GetAttachChildren())Child->SetVisibility(Run.battle());
+ for(const auto& Child:Eye->GetRootComponent()->GetAttachChildren())if(Child)Child->SetVisibility(Run.battle());
  Eye->SetActorRotation(FRotator(0,FMath::RadiansToDegrees(Yaw),0));
  Eye->SetActorScale3D(FVector(Run.open()?1.22:1));
  for(int i=0;i<12;i++){
@@ -293,7 +293,7 @@ void ABasinHUD::Tick(float Dt){
   Plates[i]->GetRootComponent()->SetRelativeLocationAndRotation(FVector(0,133*sin(Angle),133*cos(Angle)),FRotator(0,0,FMath::RadiansToDegrees(Angle)));
  }
  Wave->SetActorHiddenInGame(!Run.battle()||Run.wave()<5);
- for(auto* Child:Wave->GetRootComponent()->GetAttachChildren())Child->SetVisibility(Run.battle()&&Run.wave()>=5);
+ for(const auto& Child:Wave->GetRootComponent()->GetAttachChildren())if(Child)Child->SetVisibility(Run.battle()&&Run.wave()>=5);
  Wave->SetActorScale3D(FVector(Run.wave()/100,Run.wave()/100,.55));
  FVector Aim=P+FVector(0,0,56);
  FVector Cam=Aim-FVector(cos(Yaw),sin(Yaw),0)*590+FVector(0,0,285);

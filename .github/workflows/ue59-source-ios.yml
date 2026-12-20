@@ -54,7 +54,8 @@ jobs:
           set -euo pipefail
           bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/RunUBT.sh" -SkipUBTBuild SporeRun IOS Development \
             "-Project=$PWD/Unreal/SporeRun.uproject" -Module=SporeRun -NoPostDeploy -MaxParallelActions=2 -WaitMutex
-          obj="$(find Unreal/Intermediate/Build/IOS -type f -name '*.o' -path '*/SporeRun/*' -print -quit)"
+          obj="$(find Unreal/Intermediate/Build "$RUNNER_TEMP/ue59/Engine/Intermediate/Build" -type f -path '*/IOS/*' -name '*BasinMode*.o' -print -quit)"
+          echo "Checking project object $obj"
           test -n "$obj"
           xcrun lipo "$obj" -verify_arch arm64
           xcrun otool -l "$obj" | grep -E 'platform +(IOS|iOS|2) *$'
@@ -65,7 +66,7 @@ jobs:
           df -h "$RUNNER_TEMP"
           bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/RunUBT.sh" -SkipUBTBuild SporeRun IOS Development \
             "-Project=$PWD/Unreal/SporeRun.uproject" -NoPostDeploy -MaxParallelActions=2 -WaitMutex
-          binary="$(find Unreal/Binaries/IOS -type f -name SporeRun -print -quit)"
+          binary="$(find Unreal/Binaries/IOS -type f \( -name SporeRun -o -name SporeRun-IOS-Development \) -print -quit)"
           test -n "$binary"
           xcrun lipo "$binary" -verify_arch arm64
           xcrun otool -l "$binary" | grep -E 'platform +(IOS|iOS|2) *$'
