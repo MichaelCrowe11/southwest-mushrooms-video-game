@@ -107,7 +107,9 @@ function journal(){
  j.steps.map(([name,act,done],i)=>'<button class="leg '+(i===j.next?'next':'')+'" '+(i===2&&!j.steps[1][2]?'disabled style="opacity:.65"':'data-a="'+(i===1&&done?'library':act)+'"')+'><span>'+ (i+1)+' · '+name+'</span><b>'+(done?'✓':j.next===i?'NEXT':i===2&&!j.steps[1][2]?'After 2':'›')+'</b></button>').join('')+
  '<p class="foot">'+starCount()+'/15 stars · '+j.paths.length+'/2 endings · Boss best '+fmt(Number(readSlot('trial-rush-best',0)))+'</p>'+(j.steps[7][2]?button('encore','Replay Pip’s ending','plain'):'')+button('boss','Boss Rush','plain')+button('wild','Wild Hunt','plain')+button('orchard','Bell Orchard','plain')+button('hollow','Lantern Hollow','plain')+button('library','Story & films','plain')+button('close','Back'),j.total+' / 8 stages',true)
 }
-let frame3D=null,runner3D=null,rigEpoch=0;
+let frame3D=null,runner3D=null,rigEpoch=0,basinBootTimer=null,basinRetry=null;
+const basinBootTimeoutMs=20000;
+function clearBasinBoot(){clearTimeout(basinBootTimer);basinBootTimer=null}
 function releaseRig(){
  rigEpoch++;
  if(runner3D){runner3D.dispose();runner3D=null}
@@ -121,7 +123,7 @@ function prepareRig(){
 }
 function leaveBasin(){
  if(!frame3D)return;
- frame3D.remove();frame3D=null;$('screen').inert=false;$('travel').hidden=true;
+ clearBasinBoot();frame3D.remove();frame3D=null;$('screen').inert=false;$('travel').hidden=true;
  memory.mute=readSlot('trial-muted',memory.mute);soundUI();home();$('play').focus()
 }
 function enterBasin(kind){
@@ -130,7 +132,13 @@ function enterBasin(kind){
  $('screen').inert=true;$('travel').hidden=false;
  const frame=document.createElement('iframe');frame3D=frame;
  frame.title='Spore Run · '+(kind==='boss'?'Boss Rush':kind==='hollow'?'Lantern Hollow':'Story');frame.allow='autoplay; fullscreen';
- frame.src=kind==='hollow'?'hollow.html?v=17a':'signal-basin.html?v=18#'+kind;frame.id='basin';frame.style.visibility='hidden';document.body.append(frame)
+ frame.src=kind==='hollow'?'hollow.html?v=17a':'signal-basin.html?v=18#'+kind;frame.id='basin';frame.style.visibility='hidden';
+ basinBootTimer=setTimeout(()=>{
+  if(frame3D!==frame)return;
+  leaveBasin();basinRetry=kind;
+  panel('3D preview did not load','<p>Try loading this chapter again, or return to the main menu. Your saved progress is unchanged.</p>'+button('retryBasin','Retry 3D')+button('home','Main menu','plain'));
+ },basinBootTimeoutMs);
+ document.body.append(frame)
 }
 window.addEventListener('message',e=>{
  if(!frame3D||e.source!==frame3D.contentWindow||e.origin!==location.origin)return;
@@ -141,7 +149,7 @@ window.addEventListener('message',e=>{
   panel('Graphics paused','<p>Your last checkpoint is saved on this browser.</p>'+button(retry,'Reload 3D')+button('home','Main menu','plain'));return
  }
  if(e.data==='whistle'){memory.whistle=true;save();leaveBasin();action('continue');return}
- if(e.data==='ready'){$('travel').hidden=true;frame3D.style.visibility='visible';frame3D.focus()}
+ if(e.data==='ready'){clearBasinBoot();$('travel').hidden=true;frame3D.style.visibility='visible';frame3D.focus()}
  if(e.data==='home'||e.data==='next'){leaveBasin();if(e.data==='next')action('continue')}
 });
 memory.mute=readSlot('trial-muted',memory.mute);soundUI();refreshHome();
@@ -189,6 +197,7 @@ function action(a){
   panel('Lantern Hollow','<p>Three moths slipped out of Pip’s lantern. Follow them across the river before they disappear into the dark.</p><p class="foot">Hold '+(touch()?'the jump button':'Space')+' to aim. Release in green to land. Gold caps save your progress.</p><p class="yellow">'+(h.unlocked?'Double jump unlocked · Best '+fmt(h.best||0):'Rescue all three to unlock a second jump in Story.')+'</p>'+button('leapIn',h.checkpoint?'Continue · '+h.checkpoint/4+' of 3 moths':'Enter the hollow')+button('home','Main menu','plain'),'Side quest');return
  }
  case 'leapIn':return enterBasin('hollow');
+ case 'retryBasin':if(basinRetry)return enterBasin(basinRetry);return;
  case 'strike':case 'wild':case 'orchard':case 'encore':case 'library':case 'story':case 'boss':return enterBasin(a);
  case 'cancel':return leaveBasin();
  case 'atlas':worldMap();break;
