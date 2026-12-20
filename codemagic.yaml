@@ -105,6 +105,19 @@ workflows:
         submit_to_testflight: false
         submit_to_app_store: false
 
+  spore-run-unreal-iphone-compile:
+    name: Spore Run Unreal 5.6 iOS compile only
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: "16.4"
+    scripts:
+      - name: Compile Unreal editor and ARM64 iOS target without signing
+        script: bash Unreal/ci/cloud-mac.sh compile
+    artifacts:
+      - build/unreal/check.log
+      - Unreal/Saved/Logs/*.log
+
   spore-run-unreal-iphone:
     name: Spore Run Unreal 5.6 native iOS TestFlight
     instance_type: mac_mini_m2
@@ -112,11 +125,23 @@ workflows:
     integrations:
       app_store_connect: crowe_app_store_connect
     environment:
-      xcode: 16.4
+      xcode: latest
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.crowelogic.sporerun
     scripts:
+      - name: Verify Apple's minimum iOS upload toolchain
+        script: |
+          set -euo pipefail
+          xcode_major="$(xcodebuild -version | awk 'NR == 1 { split($2, v, "."); print v[1] }')"
+          sdk_version="$(xcrun --sdk iphoneos --show-sdk-version)"
+          sdk_major="${sdk_version%%.*}"
+          if ! [[ "$xcode_major" =~ ^[0-9]+$ && "$sdk_major" =~ ^[0-9]+$ ]] ||
+             (( xcode_major < 26 || sdk_major < 26 )); then
+            echo "TESTFLIGHT_SDK_UNSUPPORTED: Need Xcode 26+ and iOS SDK 26+ before cooking a TestFlight build." >&2
+            exit 78
+          fi
+          echo "TestFlight toolchain: Xcode major $xcode_major, iOS SDK $sdk_version"
       - name: Build, cook, sign and verify native Unreal IPA
         script: bash Unreal/ci/cloud-mac.sh package
     artifacts:
