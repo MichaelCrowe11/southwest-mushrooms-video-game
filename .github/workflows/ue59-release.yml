@@ -1,0 +1,123 @@
+name: Spore Run UE 5.9 iOS cook and shipping
+on:
+  push:
+    branches: [spore-run-unreal-59]
+    paths: [.github/workflows/ue59-release.yml]
+permissions:
+  contents: read
+concurrency:
+  group: spore-run-ue59-release
+  cancel-in-progress: false
+jobs:
+  prepare:
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [cook, shipping]
+    name: ${{ matrix.product }}
+    if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[ue59-release]')
+    runs-on: macos-26
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check Apple SDK and Metal
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos --find metal
+          df -h "$RUNNER_TEMP"
+          sysctl hw.memsize
+      - name: Fetch and verify the pinned Epic source release
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          git init ue59
+          cd ue59
+          git remote add origin https://github.com/UnrealEngine/UnrealEngine.git
+          git fetch --depth=1 --no-tags origin refs/tags/5.9.0-release
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = 3eff67728f3af055923319b71972e86b39cc77bd
+          git checkout --quiet --detach FETCH_HEAD
+          cat Engine/Build/Build.version
+          df -h .
+      - name: Prepare Mac and iOS dependencies
+        working-directory: ${{ runner.temp }}/ue59
+        run: |
+          set -euo pipefail
+          bash Setup.sh --force --no-cache --exclude=Win32 --exclude=Win64 --exclude=WinArm64 \
+            --exclude=Linux --exclude=LinuxArm64 --exclude=Android --exclude=TVOS --exclude=VisionOS \
+            2>&1 | tr '\r' '\n' | awk '!/^Updating dependencies/ || NR%500==0 {print; fflush()}'
+          df -h .
+      - name: Build and publish UnrealBuildTool into the local engine directory
+        run: |
+          set -euo pipefail
+          bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/BuildUBT.sh"
+          test -s "$RUNNER_TEMP/ue59/Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll"
+      - name: Build the shipping binary and verify the native platform
+        if: matrix.product == 'shipping'
+        run: |
+          set -euo pipefail
+          UE_BUILD_FROM_XCODE=1 bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/RunUBT.sh" -SkipUBTBuild SporeRun IOS Shipping \
+            "-Project=$PWD/Unreal/SporeRun.uproject" -NoPostDeploy -MaxParallelActions=2 -WaitMutex
+          binary="$(find Unreal/Binaries/IOS -type f \( -name SporeRun -o -name SporeRun-IOS-Shipping \) -print -quit)"
+          test -s "$binary"
+          xcrun lipo "$binary" -verify_arch arm64
+          xcrun otool -l "$binary" | grep -E 'platform +(IOS|iOS|2) *$'
+          du -sh "$binary"
+          echo "Shipping binary verified for arm64 iPhoneOS. No signing or upload to Apple." >> "$GITHUB_STEP_SUMMARY"
+      - name: Build the host shader compiler
+        if: matrix.product == 'cook'
+        run: |
+          bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/RunUBT.sh" -SkipUBTBuild ShaderCompileWorker Mac Development \
+            -NoDebugInfo -MaxParallelActions=2 -WaitMutex
+      - name: Build the Spore Run editor for cooking
+        if: matrix.product == 'cook'
+        run: |
+          set -euo pipefail
+          df -h .
+          bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/RunUBT.sh" -SkipUBTBuild SporeRunEditor Mac Development \
+            "-Project=$PWD/Unreal/SporeRun.uproject" -NoDebugInfo -MaxParallelActions=3 -WaitMutex
+          df -h .
+      - name: Cook the startup map, procedural models and Metal shaders
+        if: matrix.product == 'cook'
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/ue59/Engine"
+          editor="$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+          test -x "$editor"
+          "$editor" "$PWD/Unreal/SporeRun.uproject" -run=Cook -TargetPlatform=IOS -Map=/Engine/Maps/Entry \
+            "-CookDir=$engine/Content/BasicShapes" -unattended -NoP4 -NullRHI -nosound -NoSplash -stdout -FullStdOutLogOutput -UTF8Output
+          root=Unreal/Saved/Cooked/IOS
+          test -s "$root/Engine/Content/Maps/Entry.umap"
+          test -s "$root/Engine/Content/BasicShapes/Cube.uasset"
+          test -s "$root/Engine/Content/BasicShapes/Sphere.uasset"
+          find "$root" -iname '*metal*' -print -quit | grep -i metal
+          du -sh "$root"
+          echo "iOS cook completed. No signing or upload to Apple." >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve only encrypted project output for private packaging
+        env:
+          PRODUCT: ${{ matrix.product }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/transfer"
+          if [[ "$PRODUCT" == cook ]]; then
+            source=Unreal/Saved/Cooked/IOS
+          else
+            source=Unreal/Binaries/IOS
+          fi
+          out="$RUNNER_TEMP/transfer/$PRODUCT.cms"
+          tar -czf - "$source" | "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -binary -aes-256-cbc -stream -outform DER -out "$out" Unreal/ci/transfer.crt
+          test -s "$out"
+          shasum -a 256 "$out" >> "$GITHUB_STEP_SUMMARY"
+          echo "$GITHUB_SHA" > "$RUNNER_TEMP/transfer/commit.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sporerun-${{ matrix.product }}-${{ github.sha }}
+          path: ${{ runner.temp }}/transfer/
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
+      - name: Report remaining workspace
+        if: always()
+        run: df -h "$RUNNER_TEMP"
