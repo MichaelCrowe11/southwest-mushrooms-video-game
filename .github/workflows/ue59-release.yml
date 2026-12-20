@@ -95,7 +95,8 @@ jobs:
           log="$RUNNER_TEMP/SporeRunCook.log"
           echo "Running cook commandlet with $editor"
           mkdir -p "$engine/DerivedDataCache"
-          "$editor" "$PWD/Unreal/SporeRun.uproject" -run=Cook -TargetPlatform=IOS -Map=/Engine/Maps/Entry \
+          # LaunchMac.cpp can otherwise block on a modal warning on a 7 GiB hosted Mac.
+          "$editor" "$PWD/Unreal/SporeRun.uproject" -skipminspeccheck -buildmachine -run=Cook -TargetPlatform=IOS -Map=/Engine/Maps/Entry \
             "-CookDir=$engine/Content/BasicShapes" -SkipZenStore '-DDC=(Local)' \
             -unattended -NoP4 -NullRHI -nosound -NoSplash -stdout -FullStdOutLogOutput -UTF8Output \
             -NoCrashDialog -CrashForUAT -FORCELOGFLUSH "-abslog=$log" &
@@ -106,11 +107,11 @@ jobs:
               kill -0 "$pid" 2>/dev/null || exit 0
               ps -p "$pid" -o pid=,etime=,%cpu=,rss=,comm= || true
               tail -n 4 "$log" 2>/dev/null || true
-              if (( tick % 10 == 0 )); then
+              if (( tick == 2 || tick % 10 == 0 )); then
                 df -h .
                 du -sh Unreal/Saved/Cooked "$engine/DerivedDataCache" || true
                 sample "$pid" 1 -file "$RUNNER_TEMP/ue-sample.txt" >/dev/null 2>&1 || true
-                head -n 45 "$RUNNER_TEMP/ue-sample.txt" || true
+                head -n 65 "$RUNNER_TEMP/ue-sample.txt" || true
               fi
             done
             echo "::error::Cook exceeded 130 minutes"
@@ -125,11 +126,13 @@ jobs:
           tail -n 60 "$log" 2>/dev/null || true
           test "$rc" = 0
           root=Unreal/Saved/Cooked/IOS
+          du -sh "$root"
+          find "$root" \( -iname 'entry.*' -o -iname 'cube.*' -o -iname 'sphere.*' -o -iname '*shader*' -o -iname '*metal*' \) | head -60 || true
           test -s "$root/Engine/Content/Maps/Entry.umap"
           test -s "$root/Engine/Content/BasicShapes/Cube.uasset"
           test -s "$root/Engine/Content/BasicShapes/Sphere.uasset"
           find "$root" -iname '*metal*' -print -quit
-          test -n "$(find "$root" -name '*.ushaderbytecode' -o -iname '*metal*' -o -name '*.shadermap' | head -n 1 || true)"
+          test -n "$(find "$root" -name '*.ushaderbytecode' -o -iname '*metal*' -o -name '*.shadermap' -o -name '*.metallib' | head -n 1 || true)"
           du -sh "$root"
           echo "iOS cook completed. No signing or upload to Apple." >> "$GITHUB_STEP_SUMMARY"
       - name: Preserve only encrypted project output for private packaging
