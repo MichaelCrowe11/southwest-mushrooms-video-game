@@ -49,6 +49,22 @@ v=json.loads((pathlib.Path(sys.argv[1])/'Engine/Build/Build.version').read_text(
 if (v['MajorVersion'],v['MinorVersion'])!=(5,6):
     sys.exit('The installed Unreal version does not match Spore Run 5.6')
 PY
+echo "Unreal Engine version:"
+python3 - "$engine" <<'PY'
+import json,sys,pathlib
+v=json.loads((pathlib.Path(sys.argv[1])/'Engine/Build/Build.version').read_text())
+print(f"{v['MajorVersion']}.{v['MinorVersion']}.{v['PatchVersion']}")
+PY
+if [[ "$mode" == "package" ]]; then
+    if ! xcrun --sdk iphoneos --find metal >/dev/null 2>&1; then
+        echo "UE_METAL_MISSING: Install the selected Xcode Metal Toolchain before packaging." >&2
+        exit 78
+    fi
+    if ! command -v app-store-connect >/dev/null 2>&1; then
+        echo "UE_ASC_MISSING: Codemagic App Store Connect CLI is required to verify the build number." >&2
+        exit 78
+    fi
+fi
 python3 Launch.py --ue "$engine" --smoke
 if [[ "$mode" == "compile" ]]; then
     "$engine/Engine/Build/BatchFiles/Mac/Build.sh" SporeRun IOS Development "-Project=$root/SporeRun.uproject" -WaitMutex
@@ -92,6 +108,43 @@ if [[ "$bundle" != "com.crowelogic.sporerun" ]]; then
 fi
 xcrun lipo "$app/$exe" -verify_arch arm64
 codesign --verify --deep --strict "$app"
+# Never rewrite the signed plist. Use the version actually produced by Unreal.
+security cms -D -i "$app/embedded.mobileprovision" > "$work/profile.plist"
+version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")"
+build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")"
+python3 - "$work/profile.plist" "$bundle" "$version" "$build" <<'PY'
+import plistlib,re,sys
+profile_path,bundle,version,build=sys.argv[1:]
+with open(profile_path,'rb') as f:
+    profile=plistlib.load(f)
+entitlements=profile.get('Entitlements',{})
+expected_ids={prefix+'.'+bundle for prefix in profile.get('ApplicationIdentifierPrefix',[])}
+if (entitlements.get('application-identifier') not in expected_ids
+    or entitlements.get('get-task-allow') is not False
+    or profile.get('ProvisionedDevices') or profile.get('ProvisionsAllDevices')):
+    sys.exit('UE_PROFILE_MISMATCH: expected explicit App Store provisioning for the packaged bundle')
+for label,value in [('marketing version',version),('build number',build)]:
+    if not re.fullmatch(r'[0-9]+(?:\.[0-9]+){0,2}',value):
+        sys.exit('UE_BAD_VERSION: invalid '+label)
+PY
+# Read-only lookup with the existing integration. Suppress CLI stderr so
+# unexpected provider diagnostics or credentials cannot enter the build log.
+if ! latest="$(app-store-connect get-latest-testflight-build-number 6847863852 --platform IOS --pre-release-version "$version" 2>/dev/null)"; then
+    echo "UE_ASC_LOOKUP_FAILED: Cannot verify latest build for this version with the existing App Store Connect integration." >&2
+    exit 78
+fi
+python3 - "$build" "$latest" <<'PY'
+import re,sys
+def parse(value):
+    if not re.fullmatch(r'[0-9]+(?:\.[0-9]+){0,2}',value):
+        sys.exit('UE_ASC_VERSION_UNKNOWN: Build-number lookup must return an explicit numeric value')
+    items=tuple(map(int,value.split('.')))
+    return items+(0,)*(3-len(items))
+build,latest=sys.argv[1:]
+if parse(build)<=parse(latest):
+    sys.exit(f'UE_BUILD_NUMBER_STALE: signed build {build} must exceed existing TestFlight build {latest}; increment before signing')
+PY
+echo "Verified signed iOS metadata: $bundle version $version build $build"
 cp "$ipa" "$out/SporeRun.ipa"
 echo "UE_IPA_BUILT: $out/SporeRun.ipa"
 ls -lh "$out/SporeRun.ipa"
