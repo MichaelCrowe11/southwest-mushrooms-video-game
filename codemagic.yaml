@@ -153,3 +153,50 @@ workflows:
         auth: integration
         submit_to_testflight: true
         submit_to_app_store: false
+
+  spore-run-unreal-iphone-preflight-59:
+    name: Spore Run Unreal 5.9 Mac capacity preflight
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    environment:
+      xcode: "26.6"
+    scripts:
+      - name: Read Mac toolchain and check for an installed engine
+        script: |
+          set -euo pipefail
+          uname -m
+          sw_vers -productVersion
+          xcodebuild -version
+          printf 'iPhoneOS SDK: '
+          xcrun --sdk iphoneos --show-sdk-version
+          if xcrun --sdk iphoneos --find metal >/dev/null 2>&1; then
+            echo "METAL_TOOLCHAIN_PRESENT"
+          else
+            echo "METAL_TOOLCHAIN_NOT_FOUND"
+          fi
+          df -Pk "$CM_BUILD_DIR" | awk 'NR == 2 { printf "Workspace free disk: %.1f GiB\n", $4 / 1048576 }'
+          sysctl -n hw.memsize | awk '{ printf "Physical RAM: %.1f GiB\n", $1 / 1073741824 }'
+          exists=no
+          for engine in "${UE_ROOT:-}" "/Users/Shared/Epic Games/UE_5.9" "/Users/Shared/Epic Games/UE_5.9_SI" "/Applications/UE_5.9"; do
+            [[ -n "$engine" && -f "$engine/Engine/Build/Build.version" ]] || continue
+            if python3 - "$engine" <<'PY'
+          import json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          v = json.loads((root / "Engine/Build/Build.version").read_text())
+          if (v["MajorVersion"], v["MinorVersion"]) != (5, 9):
+              sys.exit(1)
+          print("UE_VERSION_FOUND: {MajorVersion}.{MinorVersion}.{PatchVersion}".format(**v))
+          for label, rel in {
+              "MAC_BUILD_SCRIPT": "Engine/Build/BatchFiles/Mac/Build.sh",
+              "MAC_EDITOR": "Engine/Binaries/Mac/UnrealEditor.app",
+              "IOS_PLATFORM_CONFIG": "Engine/Config/IOS",
+          }.items():
+              print(label + (": present" if (root / rel).exists() else ": not found"))
+          PY
+            then
+              exists=yes
+              break
+            fi
+          done
+          [[ "$exists" == "yes" ]] || echo "UE_5_9_NOT_FOUND: no match in UE_ROOT or standard UE 5.9 installation paths."
+          echo "Read-only preflight; no engine downloaded, signing, package, or upload."
