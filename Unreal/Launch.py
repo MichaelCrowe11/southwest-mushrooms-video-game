@@ -12,14 +12,14 @@ a=p.parse_args()
 if a.device is not None and not a.ios:
  p.error('--device requires --ios')
 if a.ios and platform.system()!='Darwin':
- sys.exit('Native iOS packaging needs macOS, Xcode and Unreal 5.6 with iOS support')
+ sys.exit('Native iOS packaging needs macOS, Xcode and Unreal 5.9 with iOS support')
 if a.ios and a.ios.exists() and (not a.ios.is_dir() or any(a.ios.iterdir())):
  sys.exit('Choose an empty iOS archive directory')
 if a.stream and (a.smoke or platform.system() not in ('Windows','Linux')):
  p.error('Streaming requires a graphical Windows or Linux launch')
 if not a.ue and platform.system()=='Darwin':
- a.ue='/Users/Shared/Epic Games/UE_5.6'
-if not a.ue: sys.exit('Supply --ue or set UE_ROOT to your installed UE 5.6 folder')
+ a.ue='/Users/Shared/Epic Games/UE_5.9'
+if not a.ue: sys.exit('Supply --ue or set UE_ROOT to your installed UE 5.9 folder')
 engine=pathlib.Path(a.ue).resolve()/'Engine'
 root=pathlib.Path(__file__).resolve().parent
 target,build,editor={
