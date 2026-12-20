@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: [cook, shipping]
+        product: [cook]
     name: ${{ matrix.product }}
     if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[ue59-release]')
     runs-on: macos-26
@@ -90,10 +90,40 @@ jobs:
         run: |
           set -euo pipefail
           engine="$RUNNER_TEMP/ue59/Engine"
-          editor="$engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+          editor="$(find "$engine/Binaries/Mac" -type f -name UnrealEditor-Cmd -print -quit)"
           test -x "$editor"
+          log="$RUNNER_TEMP/SporeRunCook.log"
+          echo "Running cook commandlet with $editor"
+          mkdir -p "$engine/DerivedDataCache"
           "$editor" "$PWD/Unreal/SporeRun.uproject" -run=Cook -TargetPlatform=IOS -Map=/Engine/Maps/Entry \
-            "-CookDir=$engine/Content/BasicShapes" -unattended -NoP4 -NullRHI -nosound -NoSplash -stdout -FullStdOutLogOutput -UTF8Output
+            "-CookDir=$engine/Content/BasicShapes" -SkipZenStore '-DDC=(Local)' \
+            -unattended -NoP4 -NullRHI -nosound -NoSplash -stdout -FullStdOutLogOutput -UTF8Output \
+            -NoCrashDialog -CrashForUAT -FORCELOGFLUSH "-abslog=$log" &
+          pid=$!
+          (
+            for ((tick=1; tick<=130; tick++)); do
+              sleep 60
+              kill -0 "$pid" 2>/dev/null || exit 0
+              ps -p "$pid" -o pid=,etime=,%cpu=,rss=,comm= || true
+              tail -n 4 "$log" 2>/dev/null || true
+              if (( tick % 10 == 0 )); then
+                df -h .
+                du -sh Unreal/Saved/Cooked "$engine/DerivedDataCache" || true
+                sample "$pid" 1 -file "$RUNNER_TEMP/ue-sample.txt" >/dev/null 2>&1 || true
+                head -n 45 "$RUNNER_TEMP/ue-sample.txt" || true
+              fi
+            done
+            echo "::error::Cook exceeded 130 minutes"
+            kill -TERM "$pid" || true
+            sleep 15
+            kill -KILL "$pid" 2>/dev/null || true
+          ) &
+          watcher=$!
+          rc=0
+          wait "$pid" || rc=$?
+          kill "$watcher" 2>/dev/null || true
+          tail -n 60 "$log" 2>/dev/null || true
+          test "$rc" = 0
           root=Unreal/Saved/Cooked/IOS
           test -s "$root/Engine/Content/Maps/Entry.umap"
           test -s "$root/Engine/Content/BasicShapes/Cube.uasset"
