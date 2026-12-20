@@ -105,12 +105,12 @@ workflows:
         submit_to_testflight: false
         submit_to_app_store: false
 
-  spore-run-unreal-iphone-compile:
-    name: Spore Run Unreal 5.6 iOS compile only
+  spore-run-unreal-iphone-compile-59:
+    name: Spore Run Unreal 5.9 iOS compile only
     instance_type: mac_mini_m2
     max_build_duration: 120
     environment:
-      xcode: "16.4"
+      xcode: "26.6"
     scripts:
       - name: Compile Unreal editor and ARM64 iOS target without signing
         script: bash Unreal/ci/cloud-mac.sh compile
@@ -118,8 +118,8 @@ workflows:
       - build/unreal/check.log
       - Unreal/Saved/Logs/*.log
 
-  spore-run-unreal-iphone:
-    name: Spore Run Unreal 5.6 native iOS TestFlight
+  spore-run-unreal-iphone-59:
+    name: Spore Run Unreal 5.9 native iOS TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 120
     integrations:
