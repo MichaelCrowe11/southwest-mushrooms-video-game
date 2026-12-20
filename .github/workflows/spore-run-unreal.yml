@@ -35,6 +35,8 @@ jobs:
           echo "Unreal Engine 5.9 missing. No editor build, IPA or device launch." >> "$GITHUB_STEP_SUMMARY"
       - name: Compile gameplay for arm64 iPhoneOS and test on Mac
         run: bash Unreal/ci/apple-check.sh
+      - name: Test encrypted release transfer on macOS with disposable files
+        run: python3 Unreal/Tests/ReleaseTransfer.py
       - name: Build and smoke-test Unreal 5.9, then compile the iPhone target
         if: steps.engine.outputs.root != ''
         env:
