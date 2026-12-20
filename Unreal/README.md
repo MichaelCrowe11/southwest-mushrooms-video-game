@@ -10,6 +10,11 @@ This branch is based on the 5.6 project and does not change `spore-run-unreal`. 
 
 The native C++ campaign uses one HUD, a procedural scene and one local SaveGame slot. New players recover the whistle in Copper Wash. The route starts at Sonoran Sunrise, follows Pip through The Silent Basin and Below the Pumps, then runs The Grow Room, Moonlight Market, Glow Caverns and Dust Devil Gorge before The Two Guardians. The web release remains at https://spore-run.yellow-block-3adc.workers.dev/ with independent browser saves.
 
+### Prepare the official source on a persistent Mac
+If an authorized Mac does not already have an installed engine, run `bash Unreal/ci/bootstrap-59-mac.sh --preflight /path/to/existing/external/workspace`. That does not download anything. With owner EULA confirmation and sufficient capacity, run `UE_EULA_CONFIRMED=yes bash Unreal/ci/bootstrap-59-mac.sh --bootstrap-and-compile /path/to/existing/external/workspace`. The checkout lives outside this repo, pins Epic’s release commit, sets up Mac/iOS dependencies, and runs the unsigned real Unreal compile. It times out after four hours and preserves the checkout for later work. This path does not sign, publish, or cache engine binaries publicly.
+
+Standard public GitHub Mac runners are free but [listed at 14 GB storage and 7 GB RAM](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). The `Unreal 5.9 free Mac capacity check` workflow only measures these resources; its result is not an engine validation. The script’s 120 GiB/16 GiB floors are conservative project safeguards for an attempt to build from source, not Epic’s published requirements or a guarantee that a cold build will fit.
+
 ## Build and verification
 
 Use an installed UE 5.9 distribution, its supported C++ toolchain and Python 3.10+. Run from Unreal/ with UE_ROOT set to the directory containing Engine. Alternatively pass --ue with that directory.
