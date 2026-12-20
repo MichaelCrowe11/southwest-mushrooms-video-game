@@ -1,0 +1,93 @@
+"""Restore authenticated build outputs on a fresh Mac without exposing private links."""
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+from tempfile import TemporaryDirectory
+import urllib.request
+from urllib.parse import urlsplit
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+COMMIT = '7237ebbfbe640eb06641896ffe02206664c90331'
+PRODUCTS = {'shipping': 'Unreal/Binaries/IOS', 'cook': 'Unreal/Saved/Cooked/IOS'}
+
+
+def unpack(stream, product, root):
+    prefix = Path(PRODUCTS[product])
+    target = root/prefix
+    if target.exists():
+        raise ValueError('Use a clean workspace for the restore')
+    count=0
+    with tarfile.open(fileobj=stream,mode='r|gz') as archive:
+        for member in archive:
+            p=Path(member.name)
+            if not p.is_relative_to(prefix) or '..' in p.parts or not (member.isdir() or member.isfile()):
+                raise ValueError('Archive contains an unexpected path or file type')
+            if member.isfile():
+                out = root/p
+                out.parent.mkdir(parents=True,exist_ok=True)
+                with out.open('xb') as f:
+                    shutil.copyfileobj(archive.extractfile(member),f)
+                out.chmod(0o755 if member.mode & 0o111 else 0o644)
+                count+=1
+    if not count:
+        raise ValueError('Empty transfer')
+    return count
+
+
+def restore(product, directory, key):
+    link = os.environ[product.upper()+'_ZIP_URL']
+    expected = os.environ[product.upper()+'_CMS_SHA256']
+    if urlsplit(link).scheme != 'https':
+        raise ValueError('HTTPS is required')
+    path = directory/(product+'.cms')
+    bundle = directory/(product+'.zip')
+    with urllib.request.urlopen(link,timeout=180) as src, bundle.open('xb') as out:
+        if urlsplit(src.url).scheme!='https':
+            raise ValueError('Unsafe redirect')
+        shutil.copyfileobj(src,out)
+    with zipfile.ZipFile(bundle) as z:
+        if z.read('commit.txt').decode().strip()!=COMMIT:
+            raise ValueError('Unexpected source commit')
+        with z.open(path.name) as src,path.open('xb') as out:
+            shutil.copyfileobj(src,out)
+    with path.open('rb') as f:
+        if hashlib.file_digest(f,'sha256').hexdigest()!=expected:
+            raise ValueError('Incorrect encrypted file digest')
+    prefix=subprocess.check_output(['brew','--prefix','openssl@3'],text=True).strip()
+    with subprocess.Popen([str(Path(prefix)/'bin/openssl'),'cms','-decrypt','-binary',
+                           '-inform','DER','-in',str(path),'-inkey',str(key)],stdout=subprocess.PIPE) as proc:
+        count=unpack(proc.stdout, product, ROOT)
+        if proc.stdout.read(1) or proc.wait()!=0:
+            raise ValueError('Incomplete archive')
+    print(product, count, 'files restored')
+
+
+def main():
+    subprocess.run(['git','diff','--quiet',COMMIT,'HEAD','--','Unreal/Source','Unreal/Config',
+                    'Unreal/Content','Unreal/SporeRun.uproject','Unreal/Build'],cwd=ROOT,check=True)
+    with TemporaryDirectory() as d:
+        key=Path(d)/'temporary.pem'
+        key.write_text(os.environ.pop('SPORE_TRANSFER_PEM'))
+        key.chmod(0o600)
+        for product in PRODUCTS:
+            restore(product,Path(d),key)
+    binary=[p for p in (ROOT/PRODUCTS['shipping']).iterdir() if p.name in {'SporeRun','SporeRun-IOS-Shipping'}]
+    if len(binary)!=1:
+        raise ValueError('Missing or ambiguous Shipping executable')
+    subprocess.run(['xcrun','lipo',str(binary[0]),'-verify_arch','arm64'],check=True)
+    platform=subprocess.check_output(['xcrun','vtool','-show-build',str(binary[0])],text=True)
+    if not any(line.split()==['platform','IOS'] for line in platform.splitlines()):
+        raise ValueError('Shipping executable must target physical iOS')
+    print('Verified Spore Run iPhoneOS release inputs')
+
+
+if __name__=='__main__':
+    try:
+        main()
+    except Exception as e:
+        sys.exit('Private release input check failed ('+type(e).__name__+'). No archive submitted.')

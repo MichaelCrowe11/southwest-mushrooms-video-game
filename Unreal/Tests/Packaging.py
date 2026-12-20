@@ -109,3 +109,27 @@ with TemporaryDirectory() as d:
     else:raise AssertionError('wrong archive build was exported')
     assert export_ipa(base,team,uuid,'11',mock_export).is_file()
 print('Mock Xcode export, profile selection and build-number checks passed')
+
+# Only restore files beneath the expected cooked and Shipping roots.
+import io,tarfile
+from ci.restore_release import unpack
+def fixture(name,kind=tarfile.REGTYPE):
+    stream=io.BytesIO()
+    with tarfile.open(fileobj=stream,mode='w:gz') as tar:
+        item=tarfile.TarInfo(name)
+        item.type=kind
+        item.size=1
+        tar.addfile(item,io.BytesIO(b'X'))
+    stream.seek(0)
+    return stream
+with TemporaryDirectory() as d:
+    folder=Path(d)
+    for name,kind in [('Unreal/Saved/Cooked/IOS/../../wrong',tarfile.REGTYPE),
+                      ('Unreal/Binaries/IOS/SporeRun',tarfile.REGTYPE),
+                      ('Unreal/Saved/Cooked/IOS/link',tarfile.SYMTYPE)]:
+        try:unpack(fixture(name,kind),'cook',folder)
+        except ValueError:pass
+        else:raise AssertionError('accepted wrong output tree')
+    assert unpack(fixture('Unreal/Saved/Cooked/IOS/map.umap'),'cook',folder)==1
+    assert unpack(fixture('Unreal/Binaries/IOS/SporeRun-IOS-Shipping'),'shipping',folder)==1
+print('Separate cook and shipping archive restore checks passed')

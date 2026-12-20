@@ -216,3 +216,46 @@ workflows:
           done
           [[ "$exists" == "yes" ]] || echo "UE_5_9_NOT_FOUND: no match in UE_ROOT or standard UE 5.9 installation paths."
           echo "Read-only preflight; no engine downloaded, signing, package, or upload."
+
+  spore-run-unreal-59-assemble:
+    name: Spore Run UE 5.9 archive from verified Shipping and cook
+    instance_type: mac_mini_m2
+    max_build_duration: 65
+    integrations:
+      app_store_connect: crowe_app_store_connect
+    environment:
+      xcode: "26.6"
+      python: "3.12"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.crowelogic.sporerun
+    scripts:
+      - name: Restore both matched release products
+        script: |
+          set -euo pipefail
+          git cat-file -e 7237ebbfbe640eb06641896ffe02206664c90331^{commit} || git fetch --depth=1 origin 7237ebbfbe640eb06641896ffe02206664c90331
+          python3 Unreal/ci/restore_release.py
+      - name: Build the matching Unreal packaging tools and sign the archive
+        script: |
+          set -euo pipefail
+          unset SPORE_TRANSFER_PEM COOK_ZIP_URL SHIPPING_ZIP_URL
+          export UE_ROOT="$(mktemp -d)/ue59"
+          git init -q "$UE_ROOT"
+          (
+            cd "$UE_ROOT"
+            git remote add origin https://github.com/UnrealEngine/UnrealEngine.git
+            git fetch --depth=1 --no-tags origin refs/tags/5.9.0-release
+            test "$(git rev-parse 'FETCH_HEAD^{commit}')" = 3eff67728f3af055923319b71972e86b39cc77bd
+            git checkout --quiet --detach FETCH_HEAD
+            bash Setup.sh --force --no-cache --exclude=Win32 --exclude=Win64 --exclude=WinArm64 \
+              --exclude=Linux --exclude=LinuxArm64 --exclude=Android --exclude=TVOS --exclude=VisionOS
+            bash Engine/Build/BatchFiles/RunUBT.sh UnrealPak Mac Development -NoDebugInfo -MaxParallelActions=3 -WaitMutex
+          )
+          bash Unreal/ci/cloud-mac.sh prepared
+    artifacts:
+      - build/unreal/SporeRun.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

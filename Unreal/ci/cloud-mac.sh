@@ -12,8 +12,8 @@
 #                                  arm64 executable before it is reported.
 set -euo pipefail
 mode="${1:-compile}"
-if [[ "$mode" != "compile" && "$mode" != "package" ]]; then
-    echo "Unknown mode: $mode (expected compile or package)" >&2
+if [[ "$mode" != "compile" && "$mode" != "package" && "$mode" != "prepared" ]]; then
+    echo "Unknown mode: $mode (expected compile, package or prepared)" >&2
     exit 64
 fi
 cd "$(dirname "$0")/.."
@@ -55,7 +55,7 @@ import json,sys,pathlib
 v=json.loads((pathlib.Path(sys.argv[1])/'Engine/Build/Build.version').read_text())
 print(f"{v['MajorVersion']}.{v['MinorVersion']}.{v['PatchVersion']}")
 PY
-if [[ "$mode" == "package" ]]; then
+if [[ "$mode" != "compile" ]]; then
     if ! xcrun --sdk iphoneos --find metal >/dev/null 2>&1; then
         echo "UE_METAL_MISSING: Install the selected Xcode Metal Toolchain before packaging." >&2
         exit 78
@@ -65,7 +65,12 @@ if [[ "$mode" == "package" ]]; then
         exit 78
     fi
 fi
-python3 Launch.py --ue "$engine" --smoke
+if [[ "$mode" == "prepared" ]]; then
+    test -s "$root/Saved/Cooked/IOS/Engine/Content/Maps/Entry.umap"
+    find "$root/Binaries/IOS" -name "SporeRun*.target" -size +0c -print -quit | grep -q .
+else
+    python3 Launch.py --ue "$engine" --smoke
+fi
 if [[ "$mode" == "compile" ]]; then
     "$engine/Engine/Build/BatchFiles/Mac/Build.sh" SporeRun IOS Development "-Project=$root/SporeRun.uproject" -WaitMutex
     echo "UE_IOS_COMPILED: iPhone target compiled. Compile mode does not sign or publish."
@@ -79,11 +84,11 @@ if [[ -e "$dest" && -n "$(ls -A "$dest" 2>/dev/null)" ]]; then
     exit 65
 fi
 mkdir -p "$dest"
-python3 - "$engine/Engine" "$root" "$dest" <<'PY'
+python3 - "$engine/Engine" "$root" "$dest" "$mode" <<'PY'
 import sys
 sys.path.insert(0,sys.argv[2])
 from Tools.ios_release import package
-print('Verified package layout:', package(*sys.argv[1:4]))
+print('Verified package layout:', package(*sys.argv[1:4], prepared=sys.argv[4]=='prepared'))
 PY
 ipa="$(find "$dest" -name '*.ipa' -type f -print -quit)"
 if [[ -z "$ipa" ]]; then
