@@ -113,7 +113,16 @@ workflows:
       xcode: "26.6"
     scripts:
       - name: Compile Unreal editor and ARM64 iOS target without signing
-        script: bash Unreal/ci/cloud-mac.sh compile
+        script: |
+          set -euo pipefail
+          df -Pk "$CM_BUILD_DIR" | awk 'NR == 2 { printf "Workspace free disk: %.1f GiB\n", $4 / 1048576 }'
+          sysctl -n hw.memsize | awk '{ printf "Physical RAM: %.1f GiB\n", $1 / 1073741824 }'
+          if xcrun --sdk iphoneos --find metal; then
+            echo "METAL_TOOLCHAIN_PRESENT"
+          else
+            echo "METAL_TOOLCHAIN_NOT_FOUND"
+          fi
+          bash Unreal/ci/cloud-mac.sh compile
     artifacts:
       - build/unreal/check.log
       - Unreal/Saved/Logs/*.log
@@ -164,7 +173,7 @@ workflows:
         - tag
       tag_patterns:
         - pattern: 'spore-run-59-mac-preflight-20261220-01'
-          includes: true
+          include: true
     environment:
       xcode: "26.6"
     scripts:
