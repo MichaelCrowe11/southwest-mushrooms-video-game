@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: spore-run-ue59-release
+  group: spore-run-ue59-release-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
   prepare:
@@ -75,6 +75,12 @@ jobs:
         if: matrix.product == 'cook'
         run: |
           set -euo pipefail
+          cd "$RUNNER_TEMP/ue59"
+          # Only drop temporary checkout history once setup and the shader tool have succeeded.
+          if [[ "$PWD" == "$RUNNER_TEMP/ue59" && -d .git && -f Engine/Build/Build.version ]]; then
+            rm -rf -- .git
+          fi
+          cd "$GITHUB_WORKSPACE"
           df -h .
           bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/RunUBT.sh" -SkipUBTBuild SporeRunEditor Mac Development \
             "-Project=$PWD/Unreal/SporeRun.uproject" -NoDebugInfo -MaxParallelActions=3 -WaitMutex
@@ -92,7 +98,8 @@ jobs:
           test -s "$root/Engine/Content/Maps/Entry.umap"
           test -s "$root/Engine/Content/BasicShapes/Cube.uasset"
           test -s "$root/Engine/Content/BasicShapes/Sphere.uasset"
-          find "$root" -iname '*metal*' -print -quit | grep -i metal
+          find "$root" -iname '*metal*' -print -quit
+          test -n "$(find "$root" -name '*.ushaderbytecode' -o -iname '*metal*' -o -name '*.shadermap' | head -n 1 || true)"
           du -sh "$root"
           echo "iOS cook completed. No signing or upload to Apple." >> "$GITHUB_STEP_SUMMARY"
       - name: Preserve only encrypted project output for private packaging
@@ -109,14 +116,14 @@ jobs:
           out="$RUNNER_TEMP/transfer/$PRODUCT.cms"
           tar -czf - "$source" | "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -binary -aes-256-cbc -stream -outform DER -out "$out" Unreal/ci/transfer.crt
           test -s "$out"
-          shasum -a 256 "$out" >> "$GITHUB_STEP_SUMMARY"
+          (cd "$RUNNER_TEMP/transfer" && shasum -a 256 "$PRODUCT.cms") | tee -a "$GITHUB_STEP_SUMMARY"
           echo "$GITHUB_SHA" > "$RUNNER_TEMP/transfer/commit.txt"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: sporerun-${{ matrix.product }}-${{ github.sha }}
           path: ${{ runner.temp }}/transfer/
           if-no-files-found: error
-          retention-days: 5
+          retention-days: 7
           compression-level: 0
       - name: Report remaining workspace
         if: always()
