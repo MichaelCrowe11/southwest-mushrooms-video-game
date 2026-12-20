@@ -125,7 +125,7 @@ workflows:
     integrations:
       app_store_connect: crowe_app_store_connect
     environment:
-      xcode: latest
+      xcode: "26.6"
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.crowelogic.sporerun
