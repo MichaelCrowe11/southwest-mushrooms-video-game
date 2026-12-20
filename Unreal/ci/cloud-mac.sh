@@ -28,7 +28,7 @@ xcrun --sdk iphoneos --show-sdk-version
 df -h "$root" | tail -1
 bash ci/apple-check.sh
 engine=""
-for p in "${UE_ROOT:-}" "/Users/Shared/Epic Games/UE_5.6" "/Applications/UE_5.6" "/Users/Shared/Epic Games/UE_5.6_SI"; do
+for p in "${UE_ROOT:-}" "/Users/Shared/Epic Games/UE_5.9" "/Applications/UE_5.9" "/Users/Shared/Epic Games/UE_5.9_SI"; do
     if [[ -n "$p" && -f "$p/Engine/Build/BatchFiles/Mac/Build.sh" ]]; then
         engine="$p"
         break
@@ -46,8 +46,8 @@ fi
 python3 - "$engine" <<'PY'
 import json,sys,pathlib
 v=json.loads((pathlib.Path(sys.argv[1])/'Engine/Build/Build.version').read_text())
-if (v['MajorVersion'],v['MinorVersion'])!=(5,6):
-    sys.exit('The installed Unreal version does not match Spore Run 5.6')
+if (v['MajorVersion'],v['MinorVersion'])!=(5,9):
+    sys.exit('The installed Unreal version does not match Spore Run 5.9')
 PY
 echo "Unreal Engine version:"
 python3 - "$engine" <<'PY'
