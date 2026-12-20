@@ -1,0 +1,70 @@
+name: Spore Run UE 5.9 source build for iPhone
+on:
+  push:
+    branches: [spore-run-unreal-59]
+    paths: [.github/workflows/ue59-source-ios.yml]
+permissions:
+  contents: read
+concurrency:
+  group: spore-run-ue59-ios-source
+  cancel-in-progress: false
+jobs:
+  ios:
+    if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[ue59-ios]')
+    runs-on: macos-26
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check Apple SDK and Metal
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos --find metal
+          df -h "$RUNNER_TEMP"
+          sysctl hw.memsize
+      - name: Fetch and verify the pinned Epic source release
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          git init ue59
+          cd ue59
+          git remote add origin https://github.com/UnrealEngine/UnrealEngine.git
+          git fetch --depth=1 --no-tags origin refs/tags/5.9.0-release
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = 3eff67728f3af055923319b71972e86b39cc77bd
+          git checkout --quiet --detach FETCH_HEAD
+          cat Engine/Build/Build.version
+          df -h .
+      - name: Prepare Mac and iOS dependencies
+        working-directory: ${{ runner.temp }}/ue59
+        run: |
+          set -euo pipefail
+          bash Setup.sh --force --no-cache --exclude=Win32 --exclude=Win64 --exclude=WinArm64 \
+            --exclude=Linux --exclude=LinuxArm64 --exclude=Android --exclude=TVOS --exclude=VisionOS \
+            2>&1 | tr '\r' '\n' | awk '!/^Updating dependencies/ || NR%500==0 {print; fflush()}'
+          df -h .
+      - name: Compile the SporeRun module through UnrealBuildTool for iOS
+        run: |
+          set -euo pipefail
+          bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/Mac/Build.sh" SporeRun IOS Development \
+            "-Project=$PWD/Unreal/SporeRun.uproject" -buildubt -Module=SporeRun -NoPostDeploy -MaxParallelActions=2 -WaitMutex
+          obj="$(find Unreal/Intermediate/Build/IOS -type f -name '*.o' -path '*/SporeRun/*' -print -quit)"
+          test -n "$obj"
+          xcrun lipo "$obj" -verify_arch arm64
+          xcrun otool -l "$obj" | grep -E 'platform +(IOS|iOS|2) *$'
+          echo "Compiled the SporeRun Unreal module for arm64 iPhoneOS." >> "$GITHUB_STEP_SUMMARY"
+      - name: Build the unsigned iOS game target without deploying
+        run: |
+          set -euo pipefail
+          df -h "$RUNNER_TEMP"
+          bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/Mac/Build.sh" SporeRun IOS Development \
+            "-Project=$PWD/Unreal/SporeRun.uproject" -NoPostDeploy -MaxParallelActions=2 -WaitMutex
+          binary="$(find Unreal/Binaries/IOS -type f -name SporeRun -print -quit)"
+          test -n "$binary"
+          xcrun lipo "$binary" -verify_arch arm64
+          xcrun otool -l "$binary" | grep -E 'platform +(IOS|iOS|2) *$'
+          echo "Unsigned arm64 iPhoneOS game built. Cooking, signing and device launch still pending." >> "$GITHUB_STEP_SUMMARY"
+      - name: Report remaining workspace
+        if: always()
+        run: df -h "$RUNNER_TEMP"
