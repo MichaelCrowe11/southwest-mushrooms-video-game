@@ -233,7 +233,7 @@ workflows:
       - name: Restore both matched release products
         script: |
           set -euo pipefail
-          git cat-file -e 7237ebbfbe640eb06641896ffe02206664c90331^{commit} || git fetch --depth=1 origin 7237ebbfbe640eb06641896ffe02206664c90331
+          git cat-file -e 8e71a0781b2f2f20d06db2294cddb0ade4ff9e7b^{commit} || git fetch --depth=1 origin 8e71a0781b2f2f20d06db2294cddb0ade4ff9e7b
           python3 Unreal/ci/restore_release.py
       - name: Build the matching Unreal packaging tools and sign the archive
         script: |
