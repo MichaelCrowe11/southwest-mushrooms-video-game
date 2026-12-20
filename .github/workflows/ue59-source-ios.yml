@@ -64,7 +64,8 @@ jobs:
         run: |
           set -euo pipefail
           df -h "$RUNNER_TEMP"
-          bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/RunUBT.sh" -SkipUBTBuild SporeRun IOS Development \
+          # Skip the pinned PostBuildSync nested Xcode app/sign step only.
+          UE_BUILD_FROM_XCODE=1 bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/RunUBT.sh" -SkipUBTBuild SporeRun IOS Development \
             "-Project=$PWD/Unreal/SporeRun.uproject" -NoPostDeploy -MaxParallelActions=2 -WaitMutex
           binary="$(find Unreal/Binaries/IOS -type f \( -name SporeRun -o -name SporeRun-IOS-Development \) -print -quit)"
           test -n "$binary"
