@@ -103,32 +103,44 @@ void ABasinHUD::BeginPlay(){
   auto* Tops=i%5==0?Golden:i%3?Russet:Azure;
   Tops->AddInstance(FTransform(FQuat::Identity,FVector(X,Y,H),FVector(H/125,H/125,H/290)));
  }
- auto Runner=[&](FLinearColor Hat){
+ auto Runner=[&](FLinearColor Hat,bool IsCourier){
+  const FLinearColor Wrap=IsCourier?Teal:FLinearColor(.73,.34,.08);
   auto* Body=Shape(Ball,{0,0,0},{1,1,1},Cream);
   Shape(Ball,{0,0,45},{1.1,1.1,1},Cream,Body);
-  Shape(Ball,{0,0,104},{2.32,2.32,.85},Hat,Body);
-  Shape(Ball,{0,0,79},{2.12,2.12,.28},FLinearColor(1,.53,.19),Body);
+  // Keep the courier's broad shiitake; Pip has an offset oyster fan.
+  if(IsCourier){
+   Shape(Ball,{0,0,104},{2.32,2.32,.85},Hat,Body);
+   Shape(Ball,{0,0,79},{2.12,2.12,.28},FLinearColor(1,.53,.19),Body);
+  }else{
+   auto* Fan=Shape(Ball,{-20,-34,92},{1.6,2.48,.51},Hat,Body);
+   Fan->GetRootComponent()->SetRelativeRotation(FRotator(-11,16,13));
+   auto* Gills=Shape(Ball,{-20,-34,78},{1.52,2.38,.20},Cream,Body);
+   Gills->GetRootComponent()->SetRelativeRotation(FRotator(-11,16,13));
+   Shape(Ball,{-21,61,92},{1.17,1.42,.41},Hat,Body);
+  }
   Shape(Ball,{55,0,28},{.059,.27,.19},Boot,Body);
   Shape(Ball,{57,0,24},{.049,.17,.074},FLinearColor(.99,.18,.12),Body);
   Shape(Ball,{-61,0,1},{.18,.72,.51},FLinearColor(.32,.12,.05),Body);
   Shape(TEXT("Cube"),{-71,0,-4},{.04,.16,.14},FLinearColor(.93,.53,.11),Body);
-  for(int J=0;J<12;J++){
+  for(int J=0;IsCourier&&J<12;J++){
    const double Angle=J*PI/6;
    auto* Gill=Shape(Ball,{76*cos(Angle),76*sin(Angle),72},{.54,.049,.08},Cream,Body);
    Gill->GetRootComponent()->SetRelativeRotation(FRotator(0,J*30,0));
   }
-  Shape(Ball,{0,0,12},{1.15,1.15,.29},Teal,Body);
+  Shape(Ball,{0,0,12},{1.15,1.15,.29},Wrap,Body);
   Shape(TEXT("Cube"),{-45,0,0},{.35,.62,.59},Boot,Body);
   for(int S:{-1,1}){
-   Shape(Ball,{49,S*18.,44},{.12,.12,.22},Boot,Body);
-   Shape(Ball,{54,S*17.,48},{.041,.058,.061},FLinearColor::White,Body);
+   Shape(Ball,{49,S*(IsCourier?18.:22.),44},IsCourier?FVector(.12,.12,.22):FVector(.10,.155,.15),Boot,Body);
+   Shape(Ball,{54,S*(IsCourier?17.:21.),48},{.041,.058,.061},FLinearColor::White,Body);
    Shape(Ball,{44,S*28.,32},{.056,.19,.093},FLinearColor(1,.29,.16),Body);
-   Hands.Add(Shape(Ball,{0,S*52.,-10},{.34,.34,.39},Boot,Body));
-   Legs.Add(Shape(Ball,{0,S*21.,-49},{.54,.38,.38},Boot,Body));
+   auto* Hand=Shape(Ball,{0,S*52.,-10},{.34,.34,.39},Boot,Body);
+   auto* Leg=Shape(Ball,{0,S*21.,-49},{.54,.38,.38},Boot,Body);
+   // Only the player is driven by the combat and stride controllers.
+   if(IsCourier){ Hands.Add(Hand); Legs.Add(Leg); }
   }
   return Body;
  };
- Hero=Runner(Cap);Pip=Runner(Blue);Pip->SetActorScale3D(FVector(.68));
+ Hero=Runner(Cap,true);Pip=Runner(FLinearColor(.22,.43,.55),false);Pip->SetActorScale3D(FVector(.68));
  Target=Shape(Ball,{0,0,0},{.54,.54,.54},FLinearColor(1,.63,.02));
  Eye=Shape(Ball,{3000,0,176},{2,2,2},Boot);
  Shape(Ball,{-97,0,0},{.35,1.1,.7},FLinearColor(1,.31,.03),Eye);
