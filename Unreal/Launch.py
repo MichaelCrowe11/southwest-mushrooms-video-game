@@ -37,7 +37,9 @@ if a.device is not None:
  preflight(a.device)
 project=str(root/'SporeRun.uproject')
 editor_args=[str(builder),'SporeRunEditor',target,'Development','-Project='+project,'-WaitMutex']
-if source_mac:editor_args.extend(['-buildubt','-buildscw'])
+if source_mac:
+ subprocess.run(['bash',str(engine/'Build/BatchFiles/BuildUBT.sh')],check=True,cwd=root)
+ editor_args.append('-buildscw')
 subprocess.run(editor_args,check=True,cwd=root)
 if not exe.is_file():sys.exit(f'Missing editor after build: {exe}')
 cmd=[str(exe),project,'/Engine/Maps/Entry','-game','-log']

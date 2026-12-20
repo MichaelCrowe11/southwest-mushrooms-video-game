@@ -44,11 +44,16 @@ jobs:
             --exclude=Linux --exclude=LinuxArm64 --exclude=Android --exclude=TVOS --exclude=VisionOS \
             2>&1 | tr '\r' '\n' | awk '!/^Updating dependencies/ || NR%500==0 {print; fflush()}'
           df -h .
+      - name: Build and publish UnrealBuildTool into the local engine directory
+        run: |
+          set -euo pipefail
+          bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/BuildUBT.sh"
+          test -s "$RUNNER_TEMP/ue59/Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll"
       - name: Compile the SporeRun module through UnrealBuildTool for iOS
         run: |
           set -euo pipefail
-          bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/Mac/Build.sh" SporeRun IOS Development \
-            "-Project=$PWD/Unreal/SporeRun.uproject" -buildubt -Module=SporeRun -NoPostDeploy -MaxParallelActions=2 -WaitMutex
+          bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/RunUBT.sh" -SkipUBTBuild SporeRun IOS Development \
+            "-Project=$PWD/Unreal/SporeRun.uproject" -Module=SporeRun -NoPostDeploy -MaxParallelActions=2 -WaitMutex
           obj="$(find Unreal/Intermediate/Build/IOS -type f -name '*.o' -path '*/SporeRun/*' -print -quit)"
           test -n "$obj"
           xcrun lipo "$obj" -verify_arch arm64
@@ -58,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           df -h "$RUNNER_TEMP"
-          bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/Mac/Build.sh" SporeRun IOS Development \
+          bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/RunUBT.sh" -SkipUBTBuild SporeRun IOS Development \
             "-Project=$PWD/Unreal/SporeRun.uproject" -NoPostDeploy -MaxParallelActions=2 -WaitMutex
           binary="$(find Unreal/Binaries/IOS -type f -name SporeRun -print -quit)"
           test -n "$binary"
