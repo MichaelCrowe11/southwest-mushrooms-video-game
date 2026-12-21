@@ -279,3 +279,21 @@ workflows:
           fi
 
           "$py" -u Unreal/ci/internal_release.py
+
+  spore-run-draft:
+    name: Spore Run unreleased listing and base price
+    instance_type: mac_mini_m2
+    max_build_duration: 3
+    integrations:
+      app_store_connect: crowe_app_store_connect
+    scripts:
+      - name: Check Spore Run draft, rights and initial pricing
+        script: |
+          set -euo pipefail
+          set +x
+          py="$(dirname "$(command -v app-store-connect)")/python3"
+          if [[ ! -x "$py" ]] || ! "$py" -c 'import jwt,cryptography,codemagic' 2>/dev/null; then
+            py="$HOME/.local/share/uv/tools/codemagic-cli-tools/bin/python"
+          fi
+
+          "$py" -u Unreal/ci/store_draft.py
