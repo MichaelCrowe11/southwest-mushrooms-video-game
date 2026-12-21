@@ -28,3 +28,8 @@ for command in details install launch; do
     grep -q -- '--device' "$work/$command.txt"
 done
 echo "Xcode device command help verified. No connected iPhone used."
+
+# Verify the release relay is reachable from the Apple runner without requesting a real transfer.
+if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+    /usr/bin/curl -sS -o /dev/null --max-time 12 -w 'Unpaired relay status (expect 404): %{http_code}\n' https://spore-run-handoff-59.yellow-block-3adc.workers.dev/unpaired || echo "Relay check unavailable"
+fi

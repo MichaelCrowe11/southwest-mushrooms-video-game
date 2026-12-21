@@ -5,8 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import time
-import urllib.error
-import urllib.request
+
 
 RELAY = 'https://spore-run-handoff-59.yellow-block-3adc.workers.dev/'
 CERT = Path(__file__).with_name('transfer.crt')
@@ -19,7 +18,7 @@ def run(*args, data=None):
 
 def recipient(directory, ssl):
     private = directory/'receiver.key'
-    der = run(ssl, 'req', '-x509', '-nodes', '-newkey', 'rsa:2048', '-days', '1',
+    der = run(ssl, 'req', '-x509', '-nodes', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-days', '1',
               '-subj', '/CN=Spore Run assembly', '-keyout', private, '-outform', 'DER')
     private.chmod(0o600)
     return private, der
@@ -40,15 +39,16 @@ def receive(directory):
     private, der = recipient(directory, ssl)
     url = RELAY + hashlib.sha256(der).hexdigest()
     print('Public assembly certificate: ' + base64.b64encode(der).decode(), flush=True)
-    for _ in range(100):
-        try:
-            with urllib.request.urlopen(url, timeout=8) as r:
-                if r.url != url:
-                    raise ValueError('Unexpected redirect')
-                msg = r.read(24577)
-        except (urllib.error.URLError, TimeoutError):
+    for attempt in range(90):
+        response = subprocess.run(['/usr/bin/curl','-q','-sS','--max-time','10','--proto','=https',
+                                   '--max-filesize','24576','-w','%{http_code}',url],capture_output=True)
+        status = response.stdout[-3:]
+        if response.returncode or status != b'200':
+            if attempt % 6 == 0:
+                print('Waiting for handoff. curl', response.returncode, 'HTTP',status.decode(errors='ignore'),flush=True)
             time.sleep(5)
             continue
+        msg = response.stdout[:-3]
         if not msg or len(msg)>24576:
             raise ValueError('Invalid transfer length')
         result = open_envelope(ssl, private, der, msg)

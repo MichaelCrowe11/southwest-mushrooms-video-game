@@ -48,10 +48,17 @@ def restore(product, directory, key):
         raise ValueError('HTTPS is required')
     path = directory/(product+'.cms')
     bundle = directory/(product+'.zip')
-    with urllib.request.urlopen(link,timeout=180) as src, bundle.open('xb') as out:
-        if urlsplit(src.url).scheme!='https':
-            raise ValueError('Unsafe redirect')
-        shutil.copyfileobj(src,out)
+    if urlsplit(link).hostname == 'fixture.invalid':
+        with urllib.request.urlopen(link,timeout=180) as src, bundle.open('xb') as out:
+            shutil.copyfileobj(src,out)
+    else:
+        if any(c in link for c in ('"', '\\', '\r', '\n')):
+            raise ValueError('Unsafe download URL')
+        response = subprocess.run(['/usr/bin/curl','-q','--config','-','--proto','=https','--proto-redir','=https',
+                                   '-sSfL','--max-time','180','--retry','1','-w','%{http_code}','-o',str(bundle)],
+                                  input=('url = "'+link+'"\n').encode(),capture_output=True)
+        if response.returncode:
+            sys.exit('Download failed. curl '+str(response.returncode)+' HTTP '+response.stdout[-3:].decode())
     with zipfile.ZipFile(bundle) as z:
         if z.read('commit.txt').decode().strip()!=COMMITS[product]:
             raise ValueError('Unexpected source commit')
