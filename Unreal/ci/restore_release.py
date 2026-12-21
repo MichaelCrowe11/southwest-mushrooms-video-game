@@ -58,7 +58,10 @@ def restore(product, directory, key):
         with z.open(path.name) as src,path.open('xb') as out:
             shutil.copyfileobj(src,out)
     with path.open('rb') as f:
-        if hashlib.file_digest(f,'sha256').hexdigest()!=expected:
+        digest = hashlib.sha256()
+        for block in iter(lambda: f.read(1048576), b''):
+            digest.update(block)
+        if digest.hexdigest()!=expected:
             raise ValueError('Incorrect encrypted file digest')
     prefix=subprocess.check_output(['brew','--prefix','openssl@3'],text=True).strip()
     with subprocess.Popen([str(Path(prefix)/'bin/openssl'),'cms','-decrypt','-binary',
