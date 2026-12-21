@@ -106,7 +106,7 @@ void ABasinHUD::BeginPlay(){
  Haze->SetStartDistance(780.f);
  Light->SetDynamicShadowDistanceMovableLight(2350.f);
  Light->SetDynamicShadowCascades(2);
- const FLinearColor Cap(.48,.105,.032),Blue(.05,.38,.94);
+ const FLinearColor Cream(1,.74,.4),Cap(.48,.105,.032),Blue(.05,.38,.94);
  const TCHAR* Ball=TEXT("Sphere");
  using namespace BasinStage;
  auto* Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Basin/Trail.Trail"));
