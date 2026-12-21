@@ -1,7 +1,7 @@
 name: Spore Run Unreal 5.9 and iPhone SDK
 on:
   push:
-    branches: [spore-run-unreal-59]
+    branches: [spore-run-unreal-59, spore-run-unreal-59-basin-art]
     paths: ['Unreal/**', '.github/workflows/spore-run-unreal.yml']
   workflow_dispatch:
 permissions:
