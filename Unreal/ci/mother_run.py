@@ -5,8 +5,8 @@ import urllib.request
 
 REPO = 'MichaelCrowe11/southwest-mushrooms-video-game'
 BRANCH = 'spore-run-unreal-59-mother-network'
-SOURCE = '294f67295293b2f10a0b6b97164b16f75c7bfb0d'
-RUN = 50747165977
+SOURCE = '1aaa6526ce967f5627903132f3757245e16c803d'
+RUN = 50751148797
 WORKFLOW = 461166815
 REPO_ID = 1155993490
 API = 'https://api.github.com/repos/' + REPO + '/actions/runs/' + str(RUN)

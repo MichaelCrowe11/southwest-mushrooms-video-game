@@ -7,7 +7,7 @@ import subprocess
 import time
 
 
-RELAY = 'https://spore-run-handoff-59.yellow-block-3adc.workers.dev/'
+RELAY = 'https://spore-run-mother-50751148797.yellow-block-3adc.workers.dev/'
 CERT = Path(__file__).with_name('transfer.crt')
 
 
@@ -31,6 +31,8 @@ def open_envelope(ssl, private, der, message):
                           '-inkey', private, data=sealed))
     if body['recipient'] != hashlib.sha256(der).hexdigest() or not time.time() < body['expires'] <= time.time()+900:
         raise ValueError('Expired or mismatched release transfer')
+    if body.get('run') != 50751148797 or body.get('source') != '1aaa6526ce967f5627903132f3757245e16c803d':
+        raise ValueError('Wrong build in transfer')
     return body
 
 
@@ -39,7 +41,7 @@ def receive(directory):
     private, der = recipient(directory, ssl)
     url = RELAY + hashlib.sha256(der).hexdigest()
     print('Public assembly certificate: ' + base64.b64encode(der).decode(), flush=True)
-    for attempt in range(90):
+    for attempt in range(144):
         response = subprocess.run(['/usr/bin/curl','-q','-sS','--max-time','10','--proto','=https',
                                    '--max-filesize','24576','-w','%{http_code}',url],capture_output=True)
         status = response.stdout[-3:]

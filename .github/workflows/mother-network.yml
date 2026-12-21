@@ -26,6 +26,7 @@ jobs:
         run: |
           python3 Unreal/Tests/ReleaseTransfer.py
           python3 Unreal/Tests/MotherRelease.py
+          PATH="$(brew --prefix openssl@3)/bin:$PATH" python3 Unreal/Tests/MotherPair.py
       - name: Test on Mac and cross-compile for arm64 iPhone
         run: bash Unreal/ci/apple-check.sh
       - name: Run StoreKit tests
@@ -45,9 +46,9 @@ jobs:
         run: node --test
 
   wait-for-unreal:
-    name: Wait for Mother Network run 50747165977
+    name: Wait for Mother Network run 50751148797
     needs: [apple, sporecloud]
-    if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[mother-internal-50747165977]')
+    if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[mother-internal-50751148797]')
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     permissions:
@@ -64,7 +65,7 @@ jobs:
           set -euo pipefail
           python3 -u Unreal/ci/wait_for_mother.py
   request-internal:
-    name: Request internal signing once for run 50747165977
+    name: Request internal signing once for run 50751148797
     needs: wait-for-unreal
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -77,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           repo="repos/$GITHUB_REPOSITORY"
-          tag=spore-run-mother-internal-50747165977
+          tag=spore-run-mother-internal-50751148797
           test "$(gh api "$repo/git/ref/heads/spore-run-unreal-59-mother-network" --jq .object.sha)" = "$GITHUB_SHA"
           if found=$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
             test "$found" = "$GITHUB_SHA"
