@@ -11,7 +11,7 @@ from codemagic.tools.app_store_connect.arguments import Types
 APP = '6847863852'
 BUNDLE = 'com.crowelogic.sporerun'
 VERSION = '1.0.0'
-BUILD = '11'
+BUILD = '12'
 GROUP = 'Spore Run Internal'
 
 
@@ -66,7 +66,7 @@ def verify_build():
                             print(field,issue.get('code'),str(issue.get('description',''))[:550])
     except (AppleError, KeyError) as e:
         print('Upload summary unavailable',e)
-    for attempt in range(1):
+    for attempt in range(9):
         results=apple('builds',{'filter[app]':APP,'filter[version]':BUILD,'include':'preReleaseVersion'})
         print('iOS version candidates',[(x.get('type'),x.get('attributes',{}).get('version'),x.get('attributes',{}).get('platform')) for x in results.get('included',[])])
         print('Build candidates',[(b['attributes'].get('version'),b['attributes'].get('processingState')) for b in results['data']])
@@ -83,9 +83,11 @@ def verify_build():
             if state=='VALID' and not a['expired']:
                 return item['id']
             if state!='PROCESSING':
-                return None
+                raise ValueError('Unusable build')
         else:
             print('Waiting for processing record',flush=True)
+        if attempt<8:
+            time.sleep(20)
     return None
 
 
@@ -116,7 +118,7 @@ def report_store(bid):
     print('App Store version',VERSION,'state',v['attributes'].get('appStoreState'),'release',v['attributes'].get('releaseType'))
     prefix='appStoreVersions/'+vid
     build=apple(prefix+'/relationships/build').get('data')
-    print('Store build attached',bool(build),'is build 11',bool(build and build['id']==bid))
+    print('Store build attached',bool(build),'is build 12',bool(build and build['id']==bid))
     locs=apple(prefix+'/appStoreVersionLocalizations')['data']
     for loc in locs:
         sets=apple('appStoreVersionLocalizations/'+loc['id']+'/appScreenshotSets',{'include':'appScreenshots'})
@@ -131,9 +133,9 @@ def main():
     bid=verify_build()
     if not bid:
         report_store('')
-        return
+        sys.exit('No matching processed build. Check upload state above.')
     errors=[]
-    for action in (report_store,):
+    for action in (group_access,report_store):
         try:
             action(bid)
         except (ValueError,AppleError) as err:

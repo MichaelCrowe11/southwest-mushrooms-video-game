@@ -220,7 +220,7 @@ workflows:
   spore-run-unreal-59-assemble:
     name: Spore Run UE 5.9 archive from verified Shipping and cook
     instance_type: mac_mini_m2
-    max_build_duration: 65
+    max_build_duration: 32
     integrations:
       app_store_connect: crowe_app_store_connect
     environment:
@@ -262,14 +262,14 @@ workflows:
         submit_to_testflight: false
         submit_to_app_store: false
 
-  spore-run-internal-11:
-    name: Spore Run Apple upload 11 status only
+  spore-run-internal-12:
+    name: Spore Run internal TestFlight build 12 and store checks
     instance_type: mac_mini_m2
     max_build_duration: 9
     integrations:
       app_store_connect: crowe_app_store_connect
     scripts:
-      - name: Read Apple upload and store readiness
+      - name: Verify Apple processing and enable Spore Run Internal only
         script: |
           set -euo pipefail
           set +x

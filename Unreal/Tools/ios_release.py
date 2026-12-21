@@ -9,6 +9,30 @@ import tempfile
 from .ios_package import BUNDLE, command, verify
 
 VERSION = '1.0.0'
+CAMERA = ('Spore Run includes camera support from Unreal Engine. Gameplay does not use your '
+          'iPhone camera or capture photos or video. You can deny access and play normally.')
+
+
+def with_camera_description(config):
+    marker = '[/Script/IOSRuntimeSettings.IOSRuntimeSettings]'
+    if config.count(marker) != 1 or 'AdditionalPlistData=' in config:
+        raise ValueError('Check existing iOS plist settings before adding the camera explanation')
+    extra = 'AdditionalPlistData=<key>NSCameraUsageDescription</key><string>'+CAMERA+'</string>'
+    return config.replace(marker, marker+'\n'+extra)
+
+
+def verify_release(ipa, build):
+    from zipfile import ZipFile
+    with ZipFile(ipa) as z:
+        paths = [p for p in z.namelist() if re.fullmatch(r'Payload/[^/]+\.app/Info\.plist', p)]
+        if len(paths) != 1:
+            raise ValueError('Expected one exported app')
+        info = plistlib.loads(z.read(paths[0]))
+        if info.get('NSCameraUsageDescription') != CAMERA:
+            raise ValueError('Missing iPhone camera explanation in exported IPA')
+        if (info.get('CFBundleShortVersionString'),info.get('CFBundleVersion')) != (VERSION,build):
+            raise ValueError('Unexpected exported version')
+        print('Verified camera description in signed IPA',VERSION,build)
 
 
 def profile_identity(profile, now):
@@ -80,7 +104,8 @@ def package(engine, root, dest, prepared=False):
     current=subprocess.check_output(['app-store-connect','get-latest-testflight-build-number',
                                      '6847863852','--platform','IOS','--pre-release-version',VERSION],
                                     text=True,stderr=subprocess.DEVNULL).strip()
-    build=next_build(current)
+    # Apple rejected 11 after delivery, so the latest valid build may still be 10.
+    build=str(max(12,int(next_build(current))))
     args=command(engine,Path(root)/'SporeRun.uproject',dest,config='Shipping',distribution=True)
     if prepared:
         args=[a for a in args if a not in ('-build','-cook')]
@@ -89,5 +114,15 @@ def package(engine, root, dest, prepared=False):
              f'CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER={uuid} '
              f'CURRENT_PROJECT_VERSION={build} UE_IOS_BUILD_VERSION={build} MARKETING_VERSION={VERSION}')
     args.append('-xcodebuildoptions='+options)
-    subprocess.run(args,cwd=root,check=True)
-    return export_ipa(dest,team,uuid,build)
+    # Supply the plist metadata to Unreal before Xcode archives and signs the app.
+    ini=Path(root)/'Config/DefaultEngine.ini'
+    original=ini.read_bytes()
+    changed=with_camera_description(original.decode('utf-8'))
+    try:
+        ini.write_bytes(changed.encode('utf-8'))
+        subprocess.run(args,cwd=root,check=True)
+    finally:
+        ini.write_bytes(original)
+    ipa=export_ipa(dest,team,uuid,build)
+    verify_release(ipa,build)
+    return ipa
