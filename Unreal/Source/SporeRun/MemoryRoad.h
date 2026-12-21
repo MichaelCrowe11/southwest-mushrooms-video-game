@@ -31,6 +31,19 @@ struct MemoryRoad {
   return i>=3&&i<=6&&(visited&(1<<(i-3)));
  }
  int mask()const{return deep()?(shards>>((region-3)*2))&3:0;}
+ // Shorten the boom in the same direction before it leaves the clear
+ // walkway. Lift it overhead at the edge so it never enters the courier.
+ struct View {float x,y,lift;};
+ static View follow(Point p,float yaw){
+  const float dx=-575*std::cos(yaw),dy=-575*std::sin(yaw);
+  auto fraction=[](float pos,float step,float lo,float hi){
+   if(step>0)return std::min(1.f,(hi-pos)/step);
+   if(step<0)return std::min(1.f,(lo-pos)/step);
+   return 1.f;
+  };
+  float k=std::min(fraction(p.x,dx,-280,3580),fraction(p.y,dy,-594,594));
+  return {p.x+dx*k,p.y+dy*k,207+216*(1-k)};
+ }
  int nearNode(Point p)const{
   if(deep())for(int i=0;i<4;i++)
    if((i>=2||!(mask()&(1<<i)))&&distanceTo(p,sites[i])<200)return i;

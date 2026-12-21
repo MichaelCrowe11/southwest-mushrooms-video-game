@@ -92,6 +92,11 @@ int main(){
  road.restore(4095,1023,85,blank);
  assert(road.points(blank)==0&&road.worldBits()==0&&!road.story.ending());
  assert(!road.train(1,blank)&&!road.travel(3,blank,hero));
+ for(float x:{303.f,1875.f,3250.f})for(float y:{-560.f,0.f,560.f})for(int i=0;i<360;i++){
+  auto view=road.follow({x,y},float(i*BasinArt::Tau/360));
+  assert(view.x>=-280.01f&&view.x<=3580.01f&&std::abs(view.y)<=594.01f);
+  assert(std::hypot(view.x-x,view.y-y,view.lift)>=360.f);
+ }
  for(int i=0;i<13;i++){
   auto b=road.button(i);
   assert(road.hit(b.x,b.y)==i&&b.x-b.w/2>0&&b.y+b.h/2<1);

@@ -486,6 +486,10 @@ void ABasinHUD::Tick(float Dt){
  }
  if(Exploring&&Expedition.inside){
   Cam=Aim-FVector(cos(Yaw),sin(Yaw),0)*(Expedition.boss.active?513:575)+FVector(0,0,207);
+  if(Atlas.deep()){
+   const auto Boom=Atlas.follow(Run.pos,Yaw);
+   Cam=FVector(Boom.x,Boom.y,Aim.Z+Boom.lift);
+  }
   if(Expedition.boss.active){
    Aim=(P+FVector(2460,0,174))*.5+FVector(0,0,24);
    Cam.Z+=189;
