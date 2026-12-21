@@ -76,10 +76,20 @@ def main():
                         'Unreal/ci/transfer.crt'],cwd=ROOT,check=True)
     with TemporaryDirectory() as d:
         key=Path(d)/'temporary.pem'
-        key.write_text(os.environ.pop('SPORE_TRANSFER_PEM'))
+        if 'SPORE_TRANSFER_PEM' in os.environ:
+            key.write_text(os.environ.pop('SPORE_TRANSFER_PEM'))
+        else:
+            from release_pair import receive
+            release = receive(Path(d))
+            key.write_text(release.pop('archive_key'))
+            for product in PRODUCTS:
+                os.environ[product.upper()+'_ZIP_URL'] = release[product]
+            os.environ['COOK_CMS_SHA256'] = '8df6d580251be12929a87b25c4ff404270f5c59f98821ea45f14f195318d5de0'
         key.chmod(0o600)
         for product in PRODUCTS:
+            print('Restoring', product, flush=True)
             restore(product,Path(d),key)
+            del os.environ[product.upper()+'_ZIP_URL']
     binary=[p for p in (ROOT/PRODUCTS['shipping']).iterdir() if p.name in {'SporeRun','SporeRun-IOS-Shipping'}]
     if len(binary)!=1:
         raise ValueError('Missing or ambiguous Shipping executable')
@@ -93,5 +103,7 @@ def main():
 if __name__=='__main__':
     try:
         main()
+    except urllib.error.HTTPError as e:
+        sys.exit('Release download failed with HTTP '+str(e.code))
     except Exception as e:
         sys.exit('Private release input check failed ('+type(e).__name__+'). No archive submitted.')
