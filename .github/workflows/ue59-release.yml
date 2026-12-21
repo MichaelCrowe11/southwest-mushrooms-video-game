@@ -22,6 +22,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Verify the same Mother Network game sources and transfer recipient
+        run: |
+          set -euo pipefail
+          source_commit=294f67295293b2f10a0b6b97164b16f75c7bfb0d
+          git cat-file -e "$source_commit^{commit}" || git fetch --depth=1 origin "$source_commit"
+          git diff --exit-code "$source_commit" HEAD -- Unreal/Source Unreal/Content Unreal/Build Unreal/Config Unreal/SporeRun.uproject
+          openssl x509 -in Unreal/ci/transfer.crt -noout -checkend 43200 -fingerprint -sha256
       - name: Check Apple SDK and Metal
         run: |
           xcodebuild -version

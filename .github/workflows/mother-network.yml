@@ -2,12 +2,13 @@ name: Mother Network checks
 on:
   push:
     branches: [spore-run-unreal-59-mother-network]
+    paths-ignore: [Unreal/ci/transfer.crt, .github/workflows/ue59-release.yml, .github/workflows/mother-network.yml]
 
 permissions:
   contents: read
 
 concurrency:
-  group: mother-network-${{ github.ref }}
+  group: mother-network-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
