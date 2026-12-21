@@ -218,12 +218,12 @@ workflows:
           echo "Read-only preflight; no engine downloaded, signing, package, or upload."
 
   spore-run-unreal-59-assemble:
-    name: Mother Network 50751148797 to Spore Run Internal
+    name: Mother Network 50908093917 to Spore Run Internal
     triggering:
       events:
         - tag
       tag_patterns:
-        - pattern: 'spore-run-mother-internal-50751148797'
+        - pattern: 'spore-run-mother-internal-50908093917'
           include: true
     instance_type: mac_mini_m2
     max_build_duration: 60
@@ -238,7 +238,7 @@ workflows:
       - name: Restore both matched release products
         script: |
           set -euo pipefail
-          source_sha=1aaa6526ce967f5627903132f3757245e16c803d
+          source_sha=5cc9afa4549585a9debc8b32fc3e15880924d267
           git cat-file -e "$source_sha^{commit}" || git fetch --depth=1 origin "$source_sha"
           set +x
           python3 -u Unreal/ci/restore_release.py
