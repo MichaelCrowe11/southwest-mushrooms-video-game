@@ -274,13 +274,8 @@ workflows:
           set -euo pipefail
           set +x
           py="$(dirname "$(command -v app-store-connect)")/python3"
-          if [[ ! -x "$py" ]] || ! "$py" -c 'import jwt,cryptography' 2>/dev/null; then
+          if [[ ! -x "$py" ]] || ! "$py" -c 'import jwt,cryptography,codemagic' 2>/dev/null; then
             py="$HOME/.local/share/uv/tools/codemagic-cli-tools/bin/python"
           fi
-          if [[ ! -x "$py" ]] || ! "$py" -c 'import jwt,cryptography' 2>/dev/null; then
-            work="$(mktemp -d)"
-            python3 -m venv "$work/check"
-            py="$work/check/bin/python"
-            "$py" -m pip install -q --only-binary=:all: 'PyJWT[crypto]==2.10.1'
-          fi
+
           "$py" -u Unreal/ci/internal_release.py

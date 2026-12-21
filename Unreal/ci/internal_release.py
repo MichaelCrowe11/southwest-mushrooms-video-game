@@ -6,6 +6,7 @@ import sys
 import time
 from urllib.parse import urlencode
 import jwt
+from codemagic.tools.app_store_connect.arguments import Types
 
 APP = '6847863852'
 BUNDLE = 'com.crowelogic.sporerun'
@@ -20,10 +21,10 @@ class AppleError(Exception):
 
 def apple(path, params=None, method='GET', data=None):
     now = int(time.time())
-    token = jwt.encode({'iss':os.environ['APP_STORE_CONNECT_ISSUER_ID'], 'iat':now-10,
+    token = jwt.encode({'iss':Types.IssuerIdArgument(os.environ['APP_STORE_CONNECT_ISSUER_ID']).value, 'iat':now-10,
                         'exp':now+180,'aud':'appstoreconnect-v1'},
-                       os.environ['APP_STORE_CONNECT_PRIVATE_KEY'].replace('\\n','\n'),
-                       algorithm='ES256', headers={'kid':os.environ['APP_STORE_CONNECT_KEY_IDENTIFIER'],'typ':'JWT'})
+                       Types.PrivateKeyArgument(os.environ['APP_STORE_CONNECT_PRIVATE_KEY']).value,
+                       algorithm='ES256', headers={'kid':Types.KeyIdentifierArgument(os.environ['APP_STORE_CONNECT_KEY_IDENTIFIER']).value,'typ':'JWT'})
     conn = http.client.HTTPSConnection('api.appstoreconnect.apple.com',timeout=40)
     try:
         uri='/v1/'+path+('?' + urlencode(params) if params else '')
