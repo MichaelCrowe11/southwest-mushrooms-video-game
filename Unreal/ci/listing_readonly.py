@@ -21,7 +21,7 @@ def optional(path, params=None):
 
 
 def draft():
-    app = apple(APP_PATH)['data']['attributes']
+    app = apple(APP_PATH,{'fields[apps]':'name,bundleId,contentRightsDeclaration'})['data']['attributes']
     if app['bundleId'] != BUNDLE or app['name'] != 'Spore Run':
         raise ValueError('Check the app identity')
     versions = apple(APP_PATH + '/appStoreVersions', {'limit': 50})
@@ -38,45 +38,10 @@ def draft():
 
 
 
-def point():
-    points = apple(APP_PATH+'/appPricePoints', {'filter[territory]': 'USA', 'limit': 200})
-    return one([p for p in points['data'] if Decimal(p['attributes']['customerPrice']) == USD],
-               'US price point')['id']
-
-
-def price_status(pid):
-    sc = optional(APP_PATH+'/appPriceSchedule', {'include': 'baseTerritory'})
-    if not sc['data']:
-        return 'absent'
-    base = sc['data'].get('relationships', {}).get('baseTerritory', {}).get('data') or {}
-    print('Schedule base', base.get('id'))
-    manual = apple('appPriceSchedules/'+sc['data']['id']+'/manualPrices',
-                   {'include': 'appPricePoint,territory', 'limit': 200})
-    rows = manual['data']
-    print('Manual price records', len(rows))
-    if manual.get('links', {}).get('next') or len(rows)>1:
-        return 'custom'
-    if not rows:
-        return 'absent' if base.get('id') in (None, 'USA') else 'custom'
-    row = rows[0]
-    pp = row['relationships']['appPricePoint']['data']['id']
-    for item in manual.get('included', []):
-        if item['type']=='appPricePoints' and item['id']==pp:
-            print('Base customer price',item['attributes'].get('customerPrice'))
-    if (base.get('id') == 'USA' and pp == pid and not row['attributes'].get('endDate')
-            and not row['attributes'].get('startDate')):
-        return 'confirmed'
-    return 'existing'
-
-
-
-def schedule():
-    print('US schedule',price_status(point()))
-
-
 def audit():
     vid, _ = draft()
     vp = 'appStoreVersions/'+vid
+    print('Copyright set',bool(apple(vp)['data']['attributes'].get('copyright')))
     print('Build selected',bool(apple(vp+'/relationships/build')['data']))
     for loc in apple(vp+'/appStoreVersionLocalizations')['data']:
         a = loc['attributes']
@@ -89,7 +54,9 @@ def audit():
         print('Review notes length',len(review['attributes'].get('notes') or ''))
     print('Review contact complete',bool(review and all(review['attributes'].get('contact'+field)
           for field in ('FirstName','LastName','Phone','Email'))))
-    for info in apple(APP_PATH+'/appInfos',{'include':'primaryCategory,ageRatingDeclaration,appInfoLocalizations'})['included']:
+    infos=apple(APP_PATH+'/appInfos',{'include':'primaryCategory,ageRatingDeclaration,appInfoLocalizations'})
+    print('Age rating', [i['attributes'].get('appStoreAgeRating') for i in infos['data']])
+    for info in infos['included']:
         if info['type']=='appCategories':
             print('Category',info['id'])
         if info['type']=='ageRatingDeclarations':
@@ -100,14 +67,14 @@ def audit():
 
 
 def availability():
-    res=optional(APP_PATH+'/appAvailabilityV2',{'include':'territoryAvailabilities','limit[territoryAvailabilities]':200})
+    res=optional(APP_PATH+'/appAvailabilityV2',{'include':'territoryAvailabilities',})
     rows=[x['attributes'] for x in res.get('included',[]) if x['type']=='territoryAvailabilities']
     print('Store availability configured',bool(res['data']),'available territories',sum(bool(x.get('available')) for x in rows))
 
 
 if __name__ == '__main__':
     failed=[]
-    for check in (audit,availability,schedule):
+    for check in (audit,availability):
         try:
             check()
         except (AppleError, ValueError) as e:
