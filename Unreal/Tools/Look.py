@@ -48,7 +48,7 @@ def obj(name,p=(0,0,0),yaw=0,scale=1,parent=None):
 view=os.getenv("VIEW","portrait")
 regions={
  # Courier position, colour of skylight, rim and foreground lamps.
- "depths":((1610,-112),(.09,.29,.77),(.17,.97,1.),(1.,.29,.67)),
+ "depths":((2020,260),(.09,.29,.77),(.17,.97,1.),(1.,.29,.67)),
  "canopy":((1450,114),(.69,.82,1.),(1.,.90,.52),(1.,.65,.31)),
  "kingdom":((1110,-82),(.32,.19,.38),(1.,.25,.08),(1.,.53,.24)),
  "network":((1200,-176),(.37,.13,.72),(1.,.58,.21),(.33,.56,1.))
@@ -108,6 +108,10 @@ if view in regions:
  runner('Courier',(x,y,69),.14,1,22)
  runner('Pip',(x+214,y-166,47),-.17,.68,-17)
  loc=(x*.01-6.04,y*.01-1.34,2.44);focus=(x*.01+2.7,y*.01+.84,2.68);cam.lens=19
+ if view=="depths":
+  for part in ("Moth","Lobe","Mirror"):obj(part,(2800,0,285))
+  loc=(15.4,0.1,2.18);focus=(28,.2,2.78);cam.lens=24
+  lamp((25,1,5),(28,0,3),480,3,(1,.68,.45))
 elif view=='portrait':
  runner('Courier',(-48,0,69),-1.17,1,18)
  runner('Pip',(129,46,46),-1.95,.68,-9)

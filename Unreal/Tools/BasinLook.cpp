@@ -1,3 +1,4 @@
+#include "../Source/SporeRun/MothArt.h"
 // Export the same vertices and surface atlas used by the native game.
 #include "../Source/SporeRun/RegionArt.h"
 #include <fstream>
@@ -21,6 +22,8 @@ int main(){
   for(int i:m.faces)num(i);
   std::cout<<name<<" "<<m.verts.size()<<" vertices "<<m.faces.size()/3<<" triangles\n";
  };
+ MoonMoth moth,lobe,mirror;moth.thorax();lobe.wing(1);mirror.wing(-1);
+ dump("Moth",moth);dump("Lobe",lobe);dump("Mirror",mirror);
  Model sky;sky.sky();dump("Sky",sky);
  Landscape valley;valley.basin();valley.lake();valley.flow(1.35);dump("Basin",valley);
  Landscape cave;cave.grotto();cave.drift(1.35);dump("Grotto",cave);

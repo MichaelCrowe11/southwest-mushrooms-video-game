@@ -79,7 +79,7 @@ struct MemoryStory {
   if(response)return reply(beat);
   switch(chapter){
    case 3:
-    if(beat==0)return roots?"Pip  /  Our roots keep tapping under my bed.":"Pip  /  One lamp keeps blinking after dawn.";
+    if(beat==0)return roots?"Pip  /  That rhythm. I hear it under my bed.":"Pip  /  Our lamp flashes like that every dawn.";
     if(beat==1)return "A child's voice  /  Pip? The rope's too short.";
     return "Pip  /  Teo? Luna said I never had a brother.";
    case 4:
@@ -97,6 +97,9 @@ struct MemoryStory {
   }
  }
 
+ float beatTime()const{return elapsed/secondsPerLine;}
+ bool answering()const{return response;}
+ bool whistled()const{return first;}
 private:
  int chapter=0,answers=0;
  bool roots=false,response=false,first=false;
@@ -108,7 +111,7 @@ private:
   switch(chapter){
    case 3:
     if(beat==0)return first?"Pip  /  He still gets the last note wrong.":"Pip  /  Three knots. Our secret handshake.";
-    return "Ines  /  Follow that sound up to the canopy.";
+    return first?"Echo gained  /  Faster energy recovery.":"Lifeline gained  /  Longer glides.";
    case 4:
     if(beat==0)return first?"A hundred doors open under the bells.":"Luna  /  I remember him. He hated cold soup.";
     return "Ines  /  Hurry. They're lighting the kiln.";

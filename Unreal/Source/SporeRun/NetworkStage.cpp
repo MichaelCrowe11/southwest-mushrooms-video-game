@@ -1,3 +1,4 @@
+#include "MothArt.h"
 #include "BasinMode.h"
 #include "BasinStage.h"
 #include "RegionArt.h"
@@ -77,12 +78,39 @@ void ABasinHUD::UpdateNetwork(double Seconds,float Delta,bool Refresh){
   }else upload(SkyFX,Particles,LoadedTier==Atlas.quality);
   LoadedTier=Atlas.quality;LoadedRegion=Zone;
  }
+ StageChoir(Seconds);
  if(Motes)Motes->SetActorLocation(FVector(Pos.x,Pos.y,0));
 }
 void ABasinHUD::MemoryShot(){
  auto& Film=Atlas.story;
  FVector Focus(2800,0,Film.focusZ);
  FVector View(2800+Film.camX,Film.camY,Film.camZ);
+ if(Atlas.region==3){
+  StageChoir(GetWorld()->GetTimeSeconds());
+  double Beat=Film.beatTime();
+  double T=FMath::Clamp(Beat-floor(Beat),0.,1.);
+  if(Film.choosing)T=1;
+  T=T*T*(3-2*T);
+  Hero->SetActorLocationAndRotation(FVector(2160,-178,69),FRotator::ZeroRotator);
+  FVector Friend(2410,83,49+4*sin(Beat*5));
+  if(Film.answering()){
+   double U=Beat*.5;
+   Friend.X+=155*U;
+   View=FVector(2130-325*U,354-336*U,123+289*U);
+   Focus=FVector(2660,0,171+151*U);
+   Film.fov=63;
+  }else if(Beat<1){
+   View=FVector(1810+220*T,149,118+67*T);
+   Focus=FVector(2800,0,260);Film.fov=65;
+  }else if(Beat<2){
+   View=FVector(2390+102*T,-104,280+51*T);
+   Focus=FVector(2800,0,324);Film.fov=48;
+  }else{
+   View=FVector(2630-53*T,-13,98);
+   Focus=Friend+FVector(0,0,19);Film.fov=49;
+  }
+  Pip->SetActorLocationAndRotation(Friend,FRotator(Film.answering()&&!Film.whistled()?-24:17,-12,0));
+ }
  Lens->SetActorLocationAndRotation(View,(Focus-View).Rotation());
  Lens->GetCameraComponent()->SetFieldOfView(Film.fov);
 }
@@ -159,8 +187,51 @@ void ABasinHUD::NetworkHUD(){
  if(Near==0||Near==1)Task=Word(Trial.hint());
  if(Near==2&&Goal==2)Task=!Film.complete(Atlas.region)?TEXT("Pulse to hear the memory"):Atlas.region==6?TEXT("Pulse to return to Dawn Refuge"):TEXT("Pulse to cross to the next region");
  if(Near==3)Task=TEXT("Pulse to return through the arch");
+ if(ChoirState.active)Task=FString::Printf(TEXT("%d/3   %s   %d lives"),ChoirState.notes,UTF8_TO_TCHAR(ChoirState.hint()),ChoirState.hearts);
  FramedText(Task,.105,.067,Mint);
  if(CaptionLeft>0||SaveError)FramedText(SaveError?TEXT("Progress could not be saved"):Subtitle,.183,.071,Gold);
  DrawRect(Mint,.066*Screen.X,.91*Screen.Y,.19*Screen.X*R.energy,.011*Screen.Y);
  DrawPad(false);
+}
+
+void ABasinHUD::StageChoir(double Seconds){
+ using namespace BasinStage;
+ const bool Scene=Atlas.story.playing;
+ const bool Visible=Exploring&&Atlas.region==3&&Atlas.mask()==3&&!Atlas.story.complete(3);
+ if(Visible&&!Singer){
+  auto* Surface=Curtain->GetMaterial(0);
+  Singer=joint(GetWorld(),nullptr,FVector::ZeroVector);
+  BasinArt::MoonMoth Body;Body.thorax();attach(Singer,Body,Surface,false);
+  for(int I=0;I<2;I++){
+   Wings[I]=joint(GetWorld(),Singer,FVector::ZeroVector);
+   BasinArt::MoonMoth Panel;Panel.wing(I?1:-1);attach(Wings[I],Panel,Surface,false);
+  }
+  Lifeline=joint(GetWorld(),nullptr,FVector::ZeroVector);
+  Art Cord;
+  Cord.pipe({{0,0,0},{-11,6,-90},{8,0,-181},{0,0,-270}},3,3,0xffbd60,BasinArt::Weave,.71);
+  for(int K=0;K<3;K++)Cord.oval({6.-2*K,0,-192.-25*K},{8,8,8},0xffda84,BasinArt::Weave,.94);
+  attach(Lifeline,Cord,Surface,false);
+  Ripple=joint(GetWorld(),nullptr,FVector(2800,0,13));
+  BasinArt::MoonMoth Ring;Ring.wave();attach(Ripple,Ring,Surface,false);
+ }
+ if(!Singer)return;
+ Singer->SetActorHiddenInGame(!Visible);
+ for(auto* Wing:Wings)Wing->SetActorHiddenInGame(!Visible);
+ const bool Rope=Visible&&Scene&&Atlas.story.answering()&&!Atlas.story.whistled();
+ Lifeline->SetActorHiddenInGame(!Rope);
+ if(Rope){
+  double Age=Atlas.story.beatTime();
+  Lifeline->SetActorLocation(FVector(2750,0,301+7*sin(18*Age)));
+  Lifeline->SetActorScale3D(FVector(1,1,FMath::Clamp(.05+Age*1.5,.05,1.)));
+ }
+ const float Radius=ChoirState.radius();
+ Ripple->SetActorHiddenInGame(!Visible||Scene||Radius<=0||Radius>=1100);
+ if(!Visible)return;
+ if(Relics[2])Relics[2]->SetActorHiddenInGame(true);
+ Ripple->SetActorScale3D(FVector(Radius*.01,Radius*.01,1));
+ const double Bow=ChoirState.open()?FMath::Clamp((ChoirState.clock-2.45)*3.,0.,1.):0.;
+ const double Lift=Scene&&Atlas.story.answering()&&Atlas.story.whistled()?Atlas.story.beatTime()*160.:0.;
+ Singer->SetActorLocationAndRotation(FVector(2800,0,285+Lift+13*sin(Seconds*3)-71*Bow),FRotator(22*Bow,0,0));
+ double Flutter=12+10*sin(Seconds*(Scene?3.:6.))+18*Bow;
+ for(int I=0;I<2;I++)Wings[I]->GetRootComponent()->SetRelativeRotation(FRotator(0,(I?1:-1)*Flutter,0));
 }

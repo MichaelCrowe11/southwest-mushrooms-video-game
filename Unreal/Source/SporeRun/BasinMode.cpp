@@ -256,7 +256,7 @@ void ABasinHUD::Tick(float Dt){
  }
  if(Atlas.story.playing){
   if(Atlas.story.choosing){
-   if(Use||Burst)Atlas.story.decide(Use);
+   if(Use||Burst){Atlas.story.decide(Use);if(Atlas.region==3){if(Use)Music.whistle();else Music.chime();}}
   }else Atlas.story.advance(Dt,Use||Attack||Burst||Jump);
   if(Atlas.story.playing)MemoryShot();
   else{SaveProgress();Music.chime();}
@@ -334,7 +334,9 @@ void ABasinHUD::Tick(float Dt){
   }
   return;
  }
- if(Exploring&&Use&&Atlas.portal(Expedition,Run)){
+ const bool InChoir=Exploring&&Atlas.region==3&&Atlas.mask()==3&&!Atlas.story.complete(3);
+ if(!InChoir)ChoirState={};
+ if(Exploring&&Use&&!(InChoir&&Atlas.nearNode(Run.pos)==2)&&Atlas.portal(Expedition,Run)){
   Trial=Spore::MemoryTrial{};CaptionLeft=0;
   if(Atlas.story.playing){MemoryShot();return;}
   Yaw=Run.dir.x<0?PI:0;Use=Jump=Attack=Burst=false;X=Y=0;
@@ -365,6 +367,7 @@ void ABasinHUD::Tick(float Dt){
  else Yaw+=Turn*Dt*2;
  if(Run.battle())Yaw=FMath::Atan2(-Run.pos.y,3000.f-Run.pos.x);
 
+ if(InChoir&&ChoirState.active)Yaw=0;
  const Spore::Point Move{X*FMath::Cos(Yaw)-Y*FMath::Sin(Yaw),Y*FMath::Cos(Yaw)+X*FMath::Sin(Yaw)};
  const bool TrialUse=Use,TrialAttack=Attack;
  float Remaining=FMath::Min(Dt,.15f);
@@ -381,6 +384,19 @@ void ABasinHUD::Tick(float Dt){
    if(Atlas.deep()){
     Run.pos.x=FMath::Min(Run.pos.x,3250.f);
     Run.pos.y=FMath::Clamp(Run.pos.y,-560.f,560.f);
+   }
+   if(InChoir){
+    using Song=Spore::Choir;
+    switch(ChoirState.tick(Run,Step,Use,Attack)){
+     case Song::Call: Music.whistle();break;
+     case Song::Miss: Music.impact();break;
+     case Song::Answer: Music.chime();break;
+     case Song::Retry: Run.pos={1870,0};Run.dash=0;Run.energy=1;Music.impact();Yaw=0;break;
+     case Song::Heard:
+      if(Atlas.story.start(3,Expedition.choice)){Music.whistle();MemoryShot();return;}
+      break;
+     default: break;
+    }
    }
    auto Result=Expedition.combat(Run,Step,Attack,CanDash,Use,Atlas.reach(),Atlas.pulsePower());
    if(Result==Contact::Warn)PlayDuelCue(this,Spore::Cue::Windup);
@@ -489,6 +505,10 @@ void ABasinHUD::Tick(float Dt){
   if(Atlas.deep()){
    const auto Boom=Atlas.follow(Run.pos,Yaw);
    Cam=FVector(Boom.x,Boom.y,Aim.Z+Boom.lift);
+  }
+  if(ChoirState.active){
+   Aim=(P+FVector(2800,0,240))*.5;
+   Cam=FVector(FMath::Min(P.X,2540.)-640,P.Y*.8,405);
   }
   if(Expedition.boss.active){
    Aim=(P+FVector(2460,0,174))*.5+FVector(0,0,24);

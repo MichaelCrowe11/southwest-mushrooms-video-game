@@ -10,6 +10,7 @@
 #include "WhisperScore.h"
 #include "MemoryRoad.h"
 #include "MemoryTrial.h"
+#include "Choir.h"
 #include "Climate.h"
 #include "BasinMode.generated.h"
 
@@ -49,6 +50,9 @@ private:
  Spore::Score Music;
  Spore::MemoryRoad Atlas;
  Spore::MemoryTrial Trial;
+ Spore::Choir ChoirState;
+ AStaticMeshActor *Singer=nullptr,*Wings[2]={},*Ripple=nullptr,*Lifeline=nullptr;
+ void StageChoir(double Seconds);
  Spore::Climate ClimateState;
  bool JournalOpen=false;
  int JournalIndex=7,LoadedRegion=-1,LoadedTier=-1,WornSpecies=0;

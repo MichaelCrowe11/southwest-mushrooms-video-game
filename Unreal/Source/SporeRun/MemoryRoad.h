@@ -119,6 +119,8 @@ struct MemoryRoad {
   if(!w.boss.active||level[0]<2||r.hp>=cap)regen=0;
   else if((regen+=dt)>=(level[0]==3?5:9)){++r.hp;regen=0;}
   float bonus=level[2]>=2?.18f:0.f;
+  if((story.pack()&3)==1)bonus+=.11f;
+  if((story.pack()&3)==2&&glide&&r.vz<0)bonus+=.35f;
   if(glide&&r.height>0&&r.vz<0)bonus+=(species==1?.20f:0)+(level[2]==3?.25f:0);
   r.energy=std::min(1.f,r.energy+dt*bonus);
   if(jump&&r.height==0&&level[2]==3)r.energy=std::min(1.f,r.energy+.09f);

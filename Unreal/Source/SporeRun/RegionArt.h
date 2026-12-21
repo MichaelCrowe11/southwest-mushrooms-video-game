@@ -70,6 +70,14 @@ struct RegionArt : Landscape {
   }
  }
  void depths(int q){
+  // The broken dial behind Teo's seed.
+  for(int i=0;i<96;i++){
+   double a=Tau*i/96;
+   auto dial=[](double t,double r){return V{3760,r*cos(t),312+r*sin(t)};};
+   for(double r:{502.,525.,649.})if(i%12!=0)
+    pipe({dial(a,r),dial(a+Tau/96,r)},4,4,0xffb969,Plain,.92,6);
+   pipe({dial(a,545),dial(a,i%4?565:629)},5,1,0xffde88,Plain,.92,6);
+  }
   // Ribbed limestone tunnel with suspended luminescent filaments.
   grid(56,48,Hide,0x30436b,[](double u,double v,double&,double&,double& l){
    double a=Tau*u,r=1960+190*cos(14*a+v*9)+142*cos(v*47+a*5);

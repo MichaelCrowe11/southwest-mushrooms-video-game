@@ -11,6 +11,8 @@ struct Score {
  int frame=0;
  double air=0,water=0,thud=0,inside=0,tension=0,rush=0;
  double step=-1,hit=-1,shine=-1;
+ double callAge=-1;
+ void whistle(){callAge=0;}
  void feet(){step=0;}
  void impact(){hit=0;}
  void chime(){shine=0;}
@@ -48,6 +50,16 @@ struct Score {
   if(hit>=0){
    mix+=std::min(1.,hit*880)*exp(-13*hit)*(.24*tone(122/(1+hit*7),hit)+.34*water);
    hit=hit>.54?-1:hit+1./rate;
+  }
+  if(callAge>=0){
+   for(int i=0;i<2;i++){
+    double age=callAge-.39*i;
+    if(age>=0&&age<.34){
+     double env=sin(tau*.5*age/.34);
+     mix+=.24*env*env*tone((i?873.:659.)+12*age,age);
+    }
+   }
+   callAge=callAge>.74?-1:callAge+1./rate;
   }
   if(shine>=0){
    mix+=std::min(1.,shine*185)*exp(-4*shine)*(.18*tone(880,shine)+.11*tone(1320,shine));

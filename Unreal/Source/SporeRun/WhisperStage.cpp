@@ -122,7 +122,7 @@ void ABasinHUD::UpdateScore(bool Moving){
   ScoreStream->Duration=INDEFINITELY_LOOPING_DURATION;
  }
  if(Moving&&Journey.run.height<=0&&FootTime<=0){Music.feet();FootTime=.29f;}
- bool Fight=Expedition.boss.active||Journey.run.battle()||(Prologue&&Duel.awake);
+ bool Fight=ChoirState.active||Expedition.boss.active||Journey.run.battle()||(Prologue&&Duel.awake);
  double Falls=Expedition.inside?0:std::clamp(1.-Spore::distanceTo(Journey.run.pos,Route::sites[Route::Falls])/1450.,0.,1.);
  if(ScoreStream->GetAvailableAudioByteCount()<6000){
   int16 Samples[2400];
