@@ -258,11 +258,15 @@ struct Model {
   },.92);
   oval({10100,-2170,2370},{410,410,410},0xffebaf,Plain,4);
  }
- void lake(){
-  grid(64,9,Water,0xffffff,[&](double u,double v,double& s,double& t,double& light){
-   s=.5+cos(u*Tau)*v*.48;t=.5+sin(u*Tau)*v*.48;light=.68+.31*v;
-   return V{2000+495*cos(u*Tau)*v,470*sin(u*Tau)*v,1.8};
-  },.26);
+ void lake(double seconds=0){
+  grid(64,18,Water,0xc3f5fb,[&](double u,double v,double& s,double& t,double& light){
+   double x=cos(u*Tau)*v,y=-sin(u*Tau)*v;
+   double ripple=sin(19*x+7*y+seconds*2.3)+.5*sin(25*y-9*x-seconds*2.7);
+   double crest=pow(sat(.5+.5*cos(v*34-seconds*3.1+.6*ripple)),7);
+   s=.5+x*.475+.009*ripple;t=.5+y*.475+.005*ripple;
+   light=.63+.36*v+.15*crest+.26*smooth((v-.85)*6)*crest;
+   return V{2000+495*x,470*y,2.5+1.32*ripple+.6*crest};
+  },.19);
  }
  void guardian(){
   oval({0,0,0},{93,120,113},0xffdae6,Shell);

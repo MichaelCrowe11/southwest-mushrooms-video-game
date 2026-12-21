@@ -81,11 +81,12 @@ int main(){
   }
   assert(std::sqrt(sum/(3*music.rate))>220);
  }
- for(int kind=0;kind<4;kind++){
+ for(int kind=0;kind<5;kind++){
   BasinArt::Landscape a,b;
   if(kind==0)a.basin();
   if(kind==1)a.grotto();
   if(kind==2){a.flow(0);b.flow(1.2);}
+  if(kind==4){a.lake(0);b.lake(1.5);assert(a.verts[190].n.z>.5);}
   if(kind==3){a.drift(0);b.drift(5);}
   if(kind>=2)assert(a.faces==b.faces&&a.verts.size()==b.verts.size());
   assert(!a.faces.empty()&&a.faces.size()<(kind<2?1200000:26000));

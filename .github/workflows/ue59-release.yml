@@ -1,7 +1,7 @@
 name: Spore Run UE 5.9 iOS cook and shipping
 on:
   push:
-    branches: [spore-run-unreal-59-basin-art]
+    branches: [spore-run-unreal-59-basin-art, spore-run-unreal-59-whisperfall]
     paths: [.github/workflows/ue59-release.yml]
 permissions:
   contents: read

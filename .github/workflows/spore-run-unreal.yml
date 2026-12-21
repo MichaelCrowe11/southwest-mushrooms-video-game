@@ -14,10 +14,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Inventory launch assets
-        run: |
-          git ls-files | grep -Ei "(icon|splash|southwest|[Ll]ogo|[Bb]rand|launchscreen|assets.xcassets|\.storyboard)" || true
-          git grep -Il -i -E "Southwest Mushrooms|southwest-mushrooms.png" -- "*.html" "*.js" "*.cs" "*.ini" "*.swift" "*.cpp" "*.gd" "*.tscn" || true
       - name: Check Unreal installation and iPhone platform
         id: engine
         shell: bash

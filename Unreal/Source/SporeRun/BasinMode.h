@@ -47,7 +47,7 @@ private:
  AStaticMeshActor *Valley=nullptr,*Vault=nullptr,*Trader=nullptr,*Warden=nullptr,*Shock=nullptr,*BurstRing=nullptr,*Guide=nullptr;
  class UDirectionalLightComponent* KeyLight=nullptr;
  class UExponentialHeightFogComponent* FogLayer=nullptr;
- class UProceduralMeshComponent *Curtain=nullptr,*Dust=nullptr;
+ class UProceduralMeshComponent *Curtain=nullptr,*Dust=nullptr,*Lagoon=nullptr;
  float StudioTime=0,SurfaceTime=0,FootTime=0;
  int MapIndex=0;
  bool Underground=false;

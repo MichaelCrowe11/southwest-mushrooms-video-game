@@ -338,7 +338,7 @@ void ABasinHUD::Tick(float Dt){
   float Step=FMath::Min(Remaining,1.f/90);
   if(!Journey.waiting&&!Journey.arcade())Village.train(Run,Step);
   if(Run.act==Act::Choice&&(Use||Burst))RescuedByCrew=Use;
-  if(!Exploring&&Expedition.choice==2&&Run.battle()&&Run.phase==0&&Run.round==0)Run.hp=4;
+  if(!Exploring&&Expedition.choice==2&&Run.battle()&&Run.phase==0&&Run.round==0)Run.hp=Village.finished&&!Village.pin?5:4;
   if(!Exploring&&Expedition.choice==1&&!Journey.arcade())Run.energy=FMath::Min(1.f,Run.energy+Step*.28f);
   if(Exploring){
    bool CanDash=Burst&&Run.dash<=0&&Run.energy>=.5f;
@@ -429,6 +429,12 @@ void ABasinHUD::Tick(float Dt){
   float T=FMath::SmoothStep(0.f,7.f,Run.time)*1.45f-.69f;
   Aim=(P+Friend)*.5+FVector(0,0,32);
   Cam=Aim+FVector(cos(T),sin(T),.31)*(408+300*(1-Progress));
+ }
+ if(Exploring&&!Expedition.inside){
+  // Pull the boom toward the player before it enters the trading stall or waterfall.
+  if(Cam.X>5065&&Cam.Y<15&&Cam.Y>-1150){Cam.X=5065;Cam.Z+=142;}
+  if(Cam.X< -1280&&Cam.Y< -125&&Cam.Y> -824){Cam.X=-1280;Cam.Z+=143;}
+  if(Cam.Y>1280&&Cam.X<1450){Cam.Y=1280;Cam.Z+=150;}
  }
  if(Exploring&&Expedition.inside){
   Cam=Aim-FVector(cos(Yaw),sin(Yaw),0)*(Expedition.boss.active?513:575)+FVector(0,0,207);

@@ -24,7 +24,7 @@ void ABasinHUD::PrepareValley(UMaterialInterface* Material){
  StudioTime=StudioLogo?2.65f:0;
  Valley=joint(GetWorld(),nullptr,FVector::ZeroVector);
  {BasinArt::Landscape Land;Land.basin();attach(Valley,Land,Material);}
- {Art Water;Water.lake();attach(Valley,Water,Material,false);}
+ {Art Water;Water.lake();Lagoon=attach(Valley,Water,Material,false);}
  {Art Horizon;Horizon.sky();attach(Valley,Horizon,Material,false);}
  {BasinArt::Landscape Flow;Flow.flow(0);Curtain=attach(Valley,Flow,Material,false);}
  Trader=joint(GetWorld(),nullptr,{-1160,-480,58});
@@ -81,7 +81,12 @@ void ABasinHUD::UpdateValley(double Now,float Dt){
   SurfaceTime=0;
   BasinArt::Landscape Vfx;
   if(InCave){Vfx.drift(Now);BasinStage::upload(Dust,Vfx,true);}
-  else if(Journey.run.pos.x>2800){Vfx.flow(Now);BasinStage::upload(Curtain,Vfx,true);}
+  else{
+   if(Journey.run.pos.x>2750){Vfx.flow(Now);BasinStage::upload(Curtain,Vfx,true);}
+   if(Journey.run.pos.x>150&&Journey.run.pos.x<3820){
+    BasinStage::Art Surface;Surface.lake(Now);BasinStage::upload(Lagoon,Surface,true);
+   }
+  }
  }
  const auto& Boss=Expedition.boss;
  Trader->SetActorHiddenInGame(!Exploring||InCave);
