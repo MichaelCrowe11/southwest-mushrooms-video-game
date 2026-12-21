@@ -3,6 +3,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "Campaign.h"
+#include "Refuge.h"
 #include "CopperWash.h"
 #include "GameFramework/SaveGame.h"
 #include "BasinMode.generated.h"
@@ -13,6 +14,8 @@ class USporeCheckpoint : public USaveGame {
 public:
  UPROPERTY(SaveGame) int32 Stage=0;
  UPROPERTY(SaveGame) int32 Endings=0;
+ UPROPERTY(SaveGame) int32 RefugeBits=0;
+ UPROPERTY(SaveGame) bool NeedsDuel=false;
 };
 class ACameraActor;
 class AStaticMeshActor;
@@ -33,6 +36,18 @@ public:
  virtual void DrawHUD() override;
 private:
  Spore::Campaign Journey;
+ Spore::Refuge Village;
+ AStaticMeshActor *Keeper=nullptr,*Bells[3]={},*VillageSign=nullptr,*Charm=nullptr;
+ class UProceduralMeshComponent* Ribbon=nullptr;
+ FString Subtitle;
+ float CaptionLeft=0,IntroLeft=0,ReturnLeft=0,ClothClock=0;
+ bool RescuedByCrew=false,Exploring=false,WasPrologue=false;
+ Spore::Campaign Suspended;
+ float SavedYaw=0;
+ void ToggleExploration();
+ void PlayVillageLine(Spore::Refuge::Event Event);
+ void FramedText(const FString& Message,float Y,float Height,FLinearColor Tint);
+ void TitleShot(const FString& Message);
  Spore::CopperWash Duel;
  bool Prologue=true;
  void StartWash();

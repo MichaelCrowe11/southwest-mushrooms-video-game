@@ -42,6 +42,7 @@ if source_mac:
  editor_args.append('-buildscw')
 subprocess.run(editor_args,check=True,cwd=root)
 if not exe.is_file():sys.exit(f'Missing editor after build: {exe}')
+subprocess.run([str(exe),project,'-run=BasinBake','-NullRHI','-nosound','-NoSplash','-unattended','-NoP4'],check=True,timeout=900)
 cmd=[str(exe),project,'/Engine/Maps/Entry','-game','-log']
 if a.smoke or a.archive or a.ios:
  with tempfile.TemporaryDirectory() as tmp:

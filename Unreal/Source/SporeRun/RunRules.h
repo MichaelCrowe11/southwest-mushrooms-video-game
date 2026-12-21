@@ -35,11 +35,11 @@ struct Run {
   if(act==Act::Ending){*this=Run{};return;}
   if(battle()&&open()&&distanceTo(pos,boss)<=520){
    struck=true;flash=.38f;
-   if(evaded&&since<=.77f){++perfect;hp=std::min(3,hp+1);}
+   if(evaded&&since<=.77f){++perfect;hp=hp<3?hp+1:hp;}
    if(++hits==3)begin(act==Act::Gate?(crew?Act::Heart:Act::Dive):Act::Ending);
   }
  }
- void tick(float dt,Point stick,bool jump,bool burst,bool glide){
+ void tick(float dt,Point stick,bool jump,bool burst,bool glide,bool roam=false){
   time+=dt;flash=std::max(0.f,flash-dt);
   if(act==Act::Lake){if(time>=7)begin(Act::Choice);return;}
   if(act==Act::Choice||act==Act::Ending)return;
@@ -59,7 +59,7 @@ struct Run {
   if(act==Act::Dawn&&distanceTo(pos,aim())<100&&(rings!=2||height>32)){
    flash=.32f;if(++rings==4)begin(Act::Rescue);
   }
-  if(act==Act::Rescue&&distanceTo(pos,lake)<120)begin(Act::Lake);
+  if(!roam&&act==Act::Rescue&&distanceTo(pos,lake)<120)begin(Act::Lake);
   if(act==Act::Dive){if(time>=18)begin(Act::Dive);else if(distanceTo(pos,aim())<110&&++rings==6)begin(Act::Ending);}
   if(!battle())return;
   float d=distanceTo(pos,boss);

@@ -8,6 +8,7 @@ struct Pad {
  }
 };
 struct PhoneInput {
+ inline static constexpr Pad roam{.856f,.334f,.169f,.112f};
  inline static constexpr Pad jump{.565f,.774f,.135f,.204f};
  inline static constexpr Pad dash{.710f,.774f,.135f,.204f};
  inline static constexpr Pad pulse{.855f,.774f,.135f,.204f};

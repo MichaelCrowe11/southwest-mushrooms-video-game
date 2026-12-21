@@ -1,7 +1,7 @@
 name: Spore Run UE 5.9 iOS cook and shipping
 on:
   push:
-    branches: [spore-run-unreal-59]
+    branches: [spore-run-unreal-59-basin-art]
     paths: [.github/workflows/ue59-release.yml]
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: [cook]
+        product: [cook, shipping]
     name: ${{ matrix.product }}
     if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[ue59-release]')
     runs-on: macos-26
@@ -95,6 +95,9 @@ jobs:
           log="$RUNNER_TEMP/SporeRunCook.log"
           echo "Running cook commandlet with $editor"
           mkdir -p "$engine/DerivedDataCache"
+          "$editor" "$PWD/Unreal/SporeRun.uproject" -run=BasinBake -skipminspeccheck -unattended -buildmachine -NullRHI -nosound -NoSplash -NoP4 -stdout -UTF8Output -NoCrashDialog -CrashForUAT
+          test -s Unreal/Content/Basin/Pigment.uasset
+          test -s Unreal/Content/Basin/Trail.uasset
           # LaunchMac.cpp can otherwise block on a modal warning on a 7 GiB hosted Mac.
           "$editor" "$PWD/Unreal/SporeRun.uproject" -skipminspeccheck -buildmachine -run=Cook -TargetPlatform=IOS -Map=/Engine/Maps/Entry \
             "-CookDir=$engine/Content/BasicShapes" -SkipZenStore '-DDC=(Local)' \
@@ -133,6 +136,8 @@ jobs:
           test -s "$root/Engine/Content/BasicShapes/Sphere.uasset"
           find "$root" -iname '*metal*' -print -quit
           test -n "$(find "$root" -name '*.ushaderbytecode' -o -iname '*metal*' -o -name '*.shadermap' -o -name '*.metallib' | head -n 1 || true)"
+          test -s "$root/SporeRun/Content/Basin/Trail.uasset"
+          test -s "$root/SporeRun/Content/Basin/Pigment.uasset"
           du -sh "$root"
           echo "iOS cook completed. No signing or upload to Apple." >> "$GITHUB_STEP_SUMMARY"
       - name: Preserve only encrypted project output for private packaging
