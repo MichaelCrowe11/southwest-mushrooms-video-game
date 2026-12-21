@@ -25,7 +25,7 @@ jobs:
       - name: Verify the same Mother Network game sources and transfer recipient
         run: |
           set -euo pipefail
-          source_commit=294f67295293b2f10a0b6b97164b16f75c7bfb0d
+          source_commit=d0e1f9147a4d4baa38fe3cccaff59215498dc2d8
           git cat-file -e "$source_commit^{commit}" || git fetch --depth=1 origin "$source_commit"
           git diff --exit-code "$source_commit" HEAD -- Unreal/Source Unreal/Content Unreal/Build Unreal/Config Unreal/SporeRun.uproject
           openssl x509 -in Unreal/ci/transfer.crt -noout -checkend 43200 -fingerprint -sha256
@@ -65,6 +65,11 @@ jobs:
         if: matrix.product == 'shipping'
         run: |
           set -euo pipefail
+          # Reclaim the verified temporary checkout history before the iOS compile.
+          if [[ -d "$RUNNER_TEMP/ue59/.git" && -f "$RUNNER_TEMP/ue59/Engine/Build/Build.version" ]]; then
+            rm -rf -- "$RUNNER_TEMP/ue59/.git"
+          fi
+          df -h "$RUNNER_TEMP"
           UE_BUILD_FROM_XCODE=1 bash "$RUNNER_TEMP/ue59/Engine/Build/BatchFiles/RunUBT.sh" -SkipUBTBuild SporeRun IOS Shipping \
             "-Project=$PWD/Unreal/SporeRun.uproject" -NoPostDeploy -MaxParallelActions=2 -WaitMutex
           binary="$(find Unreal/Binaries/IOS -type f \( -name SporeRun -o -name SporeRun-IOS-Shipping \) -print -quit)"
