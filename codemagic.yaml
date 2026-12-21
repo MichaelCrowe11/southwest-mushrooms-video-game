@@ -1,12 +1,12 @@
 workflows:
-  spore-run-inspection:
-    name: Spore Run read-only App Store inspection
+  spore-run-text:
+    name: Spore Run Mother Network draft text and content declarations
     instance_type: mac_mini_m2
     max_build_duration: 3
     integrations:
       app_store_connect: crowe_app_store_connect
     scripts:
-      - name: Read Apple listing status without changing anything
+      - name: Update unpublished description, notes, age answers and rights only
         script: |
           set -euo pipefail
           set +x
@@ -15,4 +15,4 @@ workflows:
             py="$HOME/.local/share/uv/tools/codemagic-cli-tools/bin/python"
           fi
 
-          "$py" -u Unreal/ci/listing_readonly.py
+          "$py" -u Unreal/ci/draft_text.py
