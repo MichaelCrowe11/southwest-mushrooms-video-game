@@ -204,7 +204,7 @@ struct Model {
    },0,false);
   }
   for(int i=0;i<37;i++){
-   double a=i*Tau/37;V p={1610+4680*cos(a),3020*sin(a),-21};
+   double a=i*Tau/37;V p={2020+5670*cos(a),3020*sin(a),-21};
    mesa(p,480+hash2(i,1)*452,(440+hash2(i,3)*1340)*(.24+.76*sat(2.5*std::abs(sin(a)))),i);
   }
   for(int i=0;i<56;i++){

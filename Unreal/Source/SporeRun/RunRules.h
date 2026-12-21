@@ -54,7 +54,7 @@ struct Run {
   if(height==0)vz=0;
   float speed=dash>0?1450.f:mag>.1f?std::min(1.f,mag)*(battle()?435:575):0;
   dash=std::max(0.f,dash-dt);
-  pos.x=std::clamp(pos.x+dir.x*speed*dt,-650.f,3900.f);
+  pos.x=std::clamp(pos.x+dir.x*speed*dt,roam?-1590.f:-650.f,roam?5060.f:3900.f);
   pos.y=std::clamp(pos.y+dir.y*speed*dt,-1300.f,1300.f);
   if(act==Act::Dawn&&distanceTo(pos,aim())<100&&(rings!=2||height>32)){
    flash=.32f;if(++rings==4)begin(Act::Rescue);

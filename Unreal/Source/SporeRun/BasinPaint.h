@@ -52,10 +52,10 @@ inline RGB pigment(Tile tile,double x,double y){
   double a=y+.053*noise(x,y,3,4)+.021*noise(x,y,12,8)+grain*.003;
   return mix(hex(0x7f3126),hex(0xeb934a),sat(.27+.49*n+.35*mid+.18*sin(52*a)+.12*sin(210*a)))*(1+.23*grain);
  }
- if(tile==Sand)return mix(hex(0xbb582d),hex(0xffbf66),sat(.28+.43*n+.32*mid+.13*sin(184*v)+grain*.32));
+ if(tile==Sand)return mix(hex(0xbb582d),hex(0xffbf66),sat(.28+.43*n+.32*mid+.055*sin(166*v+5*n)+.12*noise(x,y,24,19)+grain*.32));
  if(tile==Dusk)return mix(hex(0x23659b),hex(0xffc177),smooth((y-.14)*1.66))+
   hex(0xffdfb1)*(smooth((noise(x,y,11,20)+mid*.14-.55)*5)*.29);
- if(tile==Water)return mix(hex(0x125175),hex(0x42f7de),sat(.19+.25*n+.16*mid+.43*pow(.5+.5*cos(120*v),6)));
+ if(tile==Water)return mix(hex(0x125175),hex(0x42f7de),sat(.19+.25*n+.16*mid+.31*pow(.5+.5*cos(128*v+11*n+3*sin(29*w)),6)+.17*cos(51*w+6*n)));
  if(tile==Gills)return hex(0xffdb9c)*(.77+.16*cos(Tau*96*x+sin(14*y))+.07*cos(Tau*192*x)+.09*grain);
  if(tile==Leaf)return hex(0xf4ffe5)*(.62+.28*std::abs(2*x-1)+.17*cos(77*x)+.08*grain);
  if(tile==Weave)return hex(0xfff9e8)*(.78+.09*sin(350*x+2*cos(80*y))+.098*cos(172*y)+.115*grain);

@@ -45,8 +45,10 @@ def obj(name,p=(0,0,0),yaw=0,scale=1,parent=None):
  o=bpy.data.objects.new(name,cache[name]);sc.collection.objects.link(o)
  o.location=Vector(p)*.01;o.rotation_euler.z=yaw;o.scale=(scale,)*3;o.parent=parent
  return o
-obj("Basin")
+view=os.getenv("VIEW","portrait")
+obj("Grotto" if view=="grotto" else "Basin")
 sky=obj("Sky")
+sky.hide_render=view=="grotto"
 sky.visible_shadow=False
 sky.visible_diffuse=False
 sky.visible_glossy=False
@@ -65,16 +67,27 @@ def lamp(loc,target,power,radius,color,sun=False):
  else:data.shape='DISK';data.size=radius
  o=bpy.data.objects.new('Softbox',data);sc.collection.objects.link(o);o.location=loc
  o.rotation_euler=(Vector(target)-Vector(loc)).to_track_quat('-Z','Y').to_euler()
-lamp((-4,5,5),(0,0,0),6,0,(1,.65,.335),True)
-lamp((2,-3,4),(0,0,1),495,4,(1,.84,.69))
-lamp((-4,-1,3),(0,0,1),180,3,(.49,.85,1))
-view=os.getenv('VIEW','portrait')
-if view!='portrait':lamp((-4,1,5),(0,0,1),820,5,(1,.78,.55))
+if view=='grotto':
+ bg.inputs[0].default_value=(.046,.08,.25,1)
+ lamp((7,2,5),(5,0,1),850,4,(.16,.83,1))
+ lamp((3,-3,4),(5,0,1),440,4,(1,.56,.37))
+ lamp((18,0,5),(15,0,1),1100,5,(.27,.52,1))
+ lamp((31,0,4),(33,0,1),1380,4,(.99,.43,.13))
+else:
+ lamp((-4,5,5),(0,0,0),5,0,(1,.68,.4),True)
+ off=41 if view=='falls' else 0
+ lamp((2+off,-3,4),(off,0,1),350,4,(1,.84,.69))
+ lamp((-4+off,-1,3),(off,0,1),220,3,(.49,.85,1))
 cam=bpy.data.cameras.new('Scout');o=bpy.data.objects.new('Scout',cam);sc.collection.objects.link(o);sc.camera=o
 if view=='portrait':
  runner('Courier',(-48,0,69),-1.17,1,18)
  runner('Pip',(129,46,46),-1.95,.68,-9)
  loc=(1.42,-5.98,1.28);focus=(.04,.14,1.1);cam.lens=44
+elif view in ['falls','grotto']:
+ x,y=(4310,-550) if view=='falls' else (630,0)
+ runner('Courier',(x,y,69),.15,1,18)
+ runner('Pip',(x+164,y+169,47),-.4,.68,-12)
+ loc=(x*.01-6.1,y*.01-.78,2.94);focus=(x*.01+2,y*.01,2.11);cam.lens=24
 elif view=='wash':
  runner('Courier',(0,138,69),-1.57,1,16)
  obj('Cinderhorn',(0,-152,77))
