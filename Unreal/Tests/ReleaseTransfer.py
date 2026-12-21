@@ -19,7 +19,7 @@ def run_test(work):
     target.mkdir()
     key = work / 'temporary.key'
     cert = work / 'temporary.crt'
-    prefix = subprocess.check_output(['brew', '--prefix', 'openssl@3'], text=True).strip()
+    prefix = subprocess.check_output(['brew', '--prefix', 'openssl@3'], text=True).strip() if sys.platform == 'darwin' else '/usr'
     openssl = str(Path(prefix) / 'bin/openssl')
     subprocess.run([openssl, 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
                     '-keyout', str(key), '-out', str(cert), '-subj', '/CN=Disposable CI fixture'],
@@ -45,20 +45,19 @@ def run_test(work):
             stream = fixture.open('rb')
             stream.url = url
             return stream
-        env = {product.upper() + '_ZIP_URL': link,
-               product.upper() + '_CMS_SHA256': sha256(sealed.read_bytes()).hexdigest()}
-        with patch.object(release, 'SHIPPING_DIGEST', env[product.upper() + '_CMS_SHA256']), patch.object(release, 'ROOT', target), patch.object(release.urllib.request, 'urlopen', local_fixture), patch.dict(os.environ, env):
+        env = {product.upper() + '_ZIP_URL': link}
+        artifact = dict(name='sporerun-'+product+'-'+release.SOURCE, digest='sha256:'+sha256(fixture.read_bytes()).hexdigest())
+        with patch.object(release, 'ROOT', target), patch.object(release.urllib.request, 'urlopen', local_fixture), patch.dict(os.environ, env):
             with TemporaryDirectory(dir=work) as tmp:
-                release.restore(product, Path(tmp), key)
+                release.restore(product, Path(tmp), key, artifact)
             for item in files.iterdir():
                 restored = target / directory / item.name
                 assert item.read_bytes() == restored.read_bytes()
                 assert (item.stat().st_mode & 0o111) == (restored.stat().st_mode & 0o111)
             with TemporaryDirectory(dir=work) as tmp:
-                release.SHIPPING_DIGEST = '0' * 64
-                os.environ[product.upper() + '_CMS_SHA256'] = '0' * 64
+                artifact['digest'] = 'sha256:'+'0'*64
                 try:
-                    release.restore(product, Path(tmp), key)
+                    release.restore(product, Path(tmp), key, artifact)
                 except ValueError as error:
                     assert 'digest' in str(error)
                 else:

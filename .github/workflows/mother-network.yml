@@ -8,7 +8,7 @@ permissions:
 
 concurrency:
   group: mother-network-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   apple:
@@ -21,6 +21,10 @@ jobs:
           persist-credentials: false
       - name: Validate camera metadata using disposable IPA fixtures
         run: python3 Unreal/Tests/CameraMetadata.py
+      - name: Test encrypted transfer, artifact selection and internal assignment with fixtures
+        run: |
+          python3 Unreal/Tests/ReleaseTransfer.py
+          python3 Unreal/Tests/MotherRelease.py
       - name: Test on Mac and cross-compile for arm64 iPhone
         run: bash Unreal/ci/apple-check.sh
       - name: Run StoreKit tests
@@ -38,3 +42,47 @@ jobs:
       - name: Run service tests
         working-directory: Services/SporeCloud
         run: node --test
+
+  wait-for-unreal:
+    name: Wait for Mother Network run 50747165977
+    needs: [apple, sporecloud]
+    if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[mother-internal-50747165977]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check exact source, completion and both immutable ZIP digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -u Unreal/ci/wait_for_mother.py
+  request-internal:
+    name: Request internal signing once for run 50747165977
+    needs: wait-for-unreal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Create one Codemagic trigger without moving any branch or replacing an existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          tag=spore-run-mother-internal-50747165977
+          test "$(gh api "$repo/git/ref/heads/spore-run-unreal-59-mother-network" --jq .object.sha)" = "$GITHUB_SHA"
+          if found=$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+            test "$found" = "$GITHUB_SHA"
+            echo "Already requested. Do not submit twice."
+            exit 0
+          fi
+          gh api -X POST "$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --jq .ref
+          test "$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+          echo "Signing requested. Confirm Codemagic and Apple separately." >> "$GITHUB_STEP_SUMMARY"

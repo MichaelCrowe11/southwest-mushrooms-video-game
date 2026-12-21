@@ -12,9 +12,12 @@ from urllib.parse import urlsplit
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-COMMITS = {'shipping': '8e71a0781b2f2f20d06db2294cddb0ade4ff9e7b',
-           'cook': 'aa3732e88978603d22cb8c162038e92ed05a8895'}
-SHIPPING_DIGEST = 'c5c93f1763068a660c188c0c0f4743d9242ad4de9513bb5d4af5055309f40034'
+if __package__:
+    from .mother_run import SOURCE, RUN, REPO, ready
+else:
+    from mother_run import SOURCE, RUN, REPO, ready
+
+COMMITS = {kind: SOURCE for kind in ('shipping', 'cook')}
 PRODUCTS = {'shipping': 'Unreal/Binaries/IOS', 'cook': 'Unreal/Saved/Cooked/IOS'}
 
 
@@ -41,9 +44,11 @@ def unpack(stream, product, root):
     return count
 
 
-def restore(product, directory, key):
+def restore(product, directory, key, artifact):
     link = os.environ[product.upper()+'_ZIP_URL']
-    expected = SHIPPING_DIGEST if product == 'shipping' else os.environ['COOK_CMS_SHA256']
+    expected = artifact['digest']
+    if artifact['name'] != 'sporerun-' + product + '-' + SOURCE:
+        raise ValueError('Wrong artifact for selected product')
     if urlsplit(link).scheme != 'https':
         raise ValueError('HTTPS is required')
     path = directory/(product+'.cms')
@@ -54,23 +59,35 @@ def restore(product, directory, key):
     else:
         if any(c in link for c in ('"', '\\', '\r', '\n')):
             raise ValueError('Unsafe download URL')
+        # curl sends authorization to the original GitHub host only. Do not
+        # propagate it to storage redirects or put it in the process arguments.
+        config = 'url = "'+link+'"\n'
+        if link == direct_url(artifact):
+            token = os.environ['SPORE_ACTIONS_READ_TOKEN']
+            if not token.isascii() or not all(c.isalnum() or c == '_' for c in token):
+                raise ValueError('Invalid artifact reader configuration')
+            config += 'header = "Authorization: Bearer '+token+'"\n'
         response = subprocess.run(['/usr/bin/curl','-q','--config','-','--proto','=https','--proto-redir','=https',
                                    '-sSfL','--max-time','180','--retry','1','-w','%{http_code}','-o',str(bundle)],
-                                  input=('url = "'+link+'"\n').encode(),capture_output=True)
+                                  input=config.encode(),capture_output=True)
         if response.returncode:
             sys.exit('Download failed. curl '+str(response.returncode)+' HTTP '+response.stdout[-3:].decode())
+    # GitHub provides the SHA-256 of the entire ZIP, including commit.txt
+    # and the encrypted payload. Check it before parsing any ZIP entries.
+    digest = hashlib.sha256()
+    with bundle.open('rb') as f:
+        for block in iter(lambda: f.read(1048576), b''):
+            digest.update(block)
+    if 'sha256:'+digest.hexdigest()!=expected:
+        raise ValueError('Incorrect GitHub artifact digest')
     with zipfile.ZipFile(bundle) as z:
+        if sorted(z.namelist()) != sorted(['commit.txt', path.name]):
+            raise ValueError('Unexpected release archive contents')
         if z.read('commit.txt').decode().strip()!=COMMITS[product]:
             raise ValueError('Unexpected source commit')
         with z.open(path.name) as src,path.open('xb') as out:
             shutil.copyfileobj(src,out)
-    with path.open('rb') as f:
-        digest = hashlib.sha256()
-        for block in iter(lambda: f.read(1048576), b''):
-            digest.update(block)
-        if digest.hexdigest()!=expected:
-            raise ValueError('Incorrect encrypted file digest')
-    prefix=subprocess.check_output(['brew','--prefix','openssl@3'],text=True).strip()
+    prefix=subprocess.check_output(['brew','--prefix','openssl@3'],text=True).strip() if sys.platform == 'darwin' else '/usr'
     with subprocess.Popen([str(Path(prefix)/'bin/openssl'),'cms','-decrypt','-binary',
                            '-inform','DER','-in',str(path),'-inkey',str(key)],stdout=subprocess.PIPE) as proc:
         count=unpack(proc.stdout, product, ROOT)
@@ -79,8 +96,14 @@ def restore(product, directory, key):
     print(product, count, 'files restored')
 
 
+def direct_url(artifact):
+    return 'https://api.github.com/repos/'+REPO+'/actions/artifacts/'+str(int(artifact['id']))+'/zip'
+
+
 def main():
-    for commit in COMMITS.values():
+    outputs = ready()
+    print('Matched both GitHub artifacts to run', RUN, SOURCE, flush=True)
+    for commit in set(COMMITS.values()):
         subprocess.run(['git','diff','--quiet',commit,'HEAD','--','Unreal/Source','Unreal/Config',
                         'Unreal/Content','Unreal/SporeRun.uproject','Unreal/Build',
                         'Unreal/ci/transfer.crt'],cwd=ROOT,check=True)
@@ -88,17 +111,19 @@ def main():
         key=Path(d)/'temporary.pem'
         if 'SPORE_TRANSFER_PEM' in os.environ:
             key.write_text(os.environ.pop('SPORE_TRANSFER_PEM'))
+            if os.environ.get('SPORE_ACTIONS_READ_TOKEN'):
+                for kind, artifact in outputs.items():
+                    os.environ[kind.upper()+'_ZIP_URL'] = direct_url(artifact)
         else:
             from release_pair import receive
             release = receive(Path(d))
             key.write_text(release.pop('archive_key'))
             for product in PRODUCTS:
                 os.environ[product.upper()+'_ZIP_URL'] = release[product]
-            os.environ['COOK_CMS_SHA256'] = '8df6d580251be12929a87b25c4ff404270f5c59f98821ea45f14f195318d5de0'
         key.chmod(0o600)
         for product in PRODUCTS:
             print('Restoring', product, flush=True)
-            restore(product,Path(d),key)
+            restore(product,Path(d),key,outputs[product])
             del os.environ[product.upper()+'_ZIP_URL']
     binary=[p for p in (ROOT/PRODUCTS['shipping']).iterdir() if p.name in {'SporeRun','SporeRun-IOS-Shipping'}]
     if len(binary)!=1:

@@ -5,13 +5,17 @@ import os
 import sys
 import time
 from urllib.parse import urlencode
-import jwt
-from codemagic.tools.app_store_connect.arguments import Types
+from pathlib import Path
+import re
+import plistlib
+from zipfile import ZipFile
+import subprocess
+
 
 APP = '6847863852'
 BUNDLE = 'com.crowelogic.sporerun'
 VERSION = '1.0.0'
-BUILD = '12'
+GROUP_ID = '60a81ada-4e59-4845-83a0-24130e02df35'
 GROUP = 'Spore Run Internal'
 
 
@@ -20,6 +24,8 @@ class AppleError(Exception):
 
 
 def apple(path, params=None, method='GET', data=None):
+    import jwt
+    from codemagic.tools.app_store_connect.arguments import Types
     now = int(time.time())
     token = jwt.encode({'iss':Types.IssuerIdArgument(os.environ['APP_STORE_CONNECT_ISSUER_ID']).value, 'iat':now-10,
                         'exp':now+180,'aud':'appstoreconnect-v1'},
@@ -47,38 +53,46 @@ def one(matches, label):
     return matches[0]
 
 
-def verify_build():
-    app=apple('apps/'+APP)['data']
-    if app['attributes']['bundleId']!=BUNDLE:
+def check_app():
+    if apple('apps/'+APP)['data']['attributes']['bundleId'] != BUNDLE:
         raise ValueError('Wrong bundle')
-    print('App content rights',app['attributes'].get('contentRightsDeclaration'))
-    try:
-        uploads=apple('apps/'+APP+'/buildUploads',{'limit':50})['data']
-        for u in uploads:
-            ua=u['attributes']
-            if str(ua['cfBundleVersion'])==BUILD:
-                print('Apple upload record',ua['cfBundleShortVersionString'],ua['cfBundleVersion'],ua['platform'],flush=True)
-                state=ua.get('state') or {}
-                print('Apple upload status',str(state.get('state') if isinstance(state,dict) else state))
-                if isinstance(state,dict):
-                    for field in ('errors','warnings','infos'):
-                        for issue in state.get(field) or []:
-                            print(field,issue.get('code'),str(issue.get('description',''))[:550])
-    except (AppleError, KeyError) as e:
-        print('Upload summary unavailable',e)
-    for attempt in range(9):
-        results=apple('builds',{'filter[app]':APP,'filter[version]':BUILD,'include':'preReleaseVersion'})
+
+
+def number_from_ipa(path):
+    with ZipFile(path) as z:
+        plist = one([n for n in z.namelist() if re.fullmatch(r'Payload/[^/]+[.]app/Info[.]plist', n)], 'signed app')
+        info = plistlib.loads(z.read(plist))
+    build = info['CFBundleVersion']
+    if (info['CFBundleIdentifier'] != BUNDLE or info['CFBundleShortVersionString'] != VERSION
+            or info.get('DTPlatformName') != 'iphoneos' or not info.get('NSCameraUsageDescription')
+            or not re.fullmatch(r'[0-9]+',build) or int(build)<12):
+        raise ValueError('Wrong bundle, camera disclosure, platform or build')
+    return build
+
+
+def check_uploads(build):
+    uploads = apple('apps/'+APP+'/buildUploads', {'limit':100})['data']
+    for row in uploads:
+        a = row['attributes']
+        if (a['platform']=='IOS' and a['cfBundleShortVersionString']==VERSION
+            and str(a['cfBundleVersion'])==build):
+            raise ValueError('Apple already has this build number. Check the existing upload before retrying.')
+
+
+def verify_build(build):
+    for attempt in range(60):
+        results=apple('builds',{'filter[app]':APP,'filter[version]':build,'include':'preReleaseVersion'})
         print('iOS version candidates',[(x.get('type'),x.get('attributes',{}).get('version'),x.get('attributes',{}).get('platform')) for x in results.get('included',[])])
         print('Build candidates',[(b['attributes'].get('version'),b['attributes'].get('processingState')) for b in results['data']])
         versions={v['id'] for v in results.get('included',[]) if v['type']=='preReleaseVersions'
                   and v['attributes']['version']==VERSION and v['attributes']['platform']=='IOS'}
-        matches=[b for b in results['data'] if b['attributes']['version']==BUILD and
+        matches=[b for b in results['data'] if b['attributes']['version']==build and
                  b['relationships']['preReleaseVersion']['data']['id'] in versions]
         if matches:
             item=one(matches,'iOS build')
             a=item['attributes']
             state=a['processingState']
-            print('Native build',VERSION,BUILD,'processing',state,'expired',a['expired'],
+            print('Native build',VERSION,build,'processing',state,'expired',a['expired'],
                   'usesNonExemptEncryption',a.get('usesNonExemptEncryption'),flush=True)
             if state=='VALID' and not a['expired']:
                 return item['id']
@@ -86,14 +100,14 @@ def verify_build():
                 raise ValueError('Unusable build')
         else:
             print('Waiting for processing record',flush=True)
-        if attempt<8:
+        if attempt<59:
             time.sleep(20)
     return None
 
 
-def group_access(bid):
+def group_access(bid,build):
     groups=apple('apps/'+APP+'/betaGroups',{'limit':200})['data']
-    group=one([g for g in groups if g['attributes']['name']==GROUP and g['attributes']['isInternalGroup'] is True],
+    group=one([g for g in groups if g['id']==GROUP_ID and g['attributes']['name']==GROUP and g['attributes']['isInternalGroup'] is True],
               'matching internal group')
     gid=group['id']
     path='betaGroups/'+gid+'/relationships/builds'
@@ -106,45 +120,32 @@ def group_access(bid):
         time.sleep(3)
         if not assigned():
             raise ValueError('Automatic assignment not yet confirmed')
-    print('Confirmed membership',GROUP,'version',VERSION,'build',BUILD,flush=True)
+    print('Confirmed membership',GROUP,'version',VERSION,'build',build,flush=True)
     testers=apple('betaGroups/'+gid+'/relationships/betaTesters',{'limit':200})
     print('Internal group tester count',len(testers['data']))
 
 
-def report_store(bid):
-    items=apple('apps/'+APP+'/appStoreVersions',{'filter[platform]':'IOS','limit':50})['data']
-    v=one([i for i in items if i['attributes']['versionString']==VERSION],'store version')
-    vid=v['id']
-    print('App Store version',VERSION,'state',v['attributes'].get('appStoreState'),'release',v['attributes'].get('releaseType'))
-    prefix='appStoreVersions/'+vid
-    build=apple(prefix+'/relationships/build').get('data')
-    print('Store build attached',bool(build),'is build 12',bool(build and build['id']==bid))
-    locs=apple(prefix+'/appStoreVersionLocalizations')['data']
-    for loc in locs:
-        sets=apple('appStoreVersionLocalizations/'+loc['id']+'/appScreenshotSets',{'include':'appScreenshots'})
-        print('Store',loc['attributes']['locale'],'screenshot count',len(sets.get('included',[])))
-    infos=apple('apps/'+APP+'/appInfos')['data']
-    for info in infos:
-        print('Store category set', bool(info.get('relationships',{}).get('primaryCategory')),
-              'age rating',info['attributes'].get('appStoreAgeRating'))
-
-
 def main():
-    bid=verify_build()
+    if len(sys.argv)!=2:
+        sys.exit('Expected exactly one verified IPA')
+    path = Path(sys.argv[1]).resolve(strict=True)
+    build = number_from_ipa(path)
+    check_app()
+    check_uploads(build)
+    # Upload only. Never submit for external review, expire prior builds,
+    # attach an App Store version, or change the export declaration.
+    print('Uploading Mother Network to App Store Connect', VERSION, build, flush=True)
+    subprocess.run(['app-store-connect', 'publish', '--path', str(path),
+                    '--enable-package-validation'], check=True)
+    print('Upload command succeeded for Mother Network', VERSION, build, flush=True)
+    bid = verify_build(build)
     if not bid:
-        report_store('')
-        sys.exit('No matching processed build. Check upload state above.')
-    errors=[]
-    for action in (group_access,report_store):
-        try:
-            action(bid)
-        except (ValueError,AppleError) as err:
-            print('Check',action.__name__,str(err),flush=True)
-            errors.append(action.__name__)
+        sys.exit('Apple processing still pending. Check this upload without uploading again.')
+    group_access(bid,build)
     detail=apple('builds/'+bid+'/buildBetaDetail')['data']['attributes']
-    print('TestFlight internal state',detail.get('internalBuildState'),'external',detail.get('externalBuildState'))
-    if errors:
-        sys.exit('Pending checks: '+', '.join(errors))
+    print('TestFlight internal state',detail.get('internalBuildState'),flush=True)
+    if detail.get('internalBuildState') not in ('IN_BETA_TESTING', 'READY_FOR_BETA_TESTING'):
+        sys.exit('Group linked, internal availability still pending. Inspect App Store Connect.')
 
 
 if __name__=='__main__':
