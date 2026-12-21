@@ -261,3 +261,26 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+
+  spore-run-internal-11:
+    name: Spore Run internal TestFlight build 11 and store checks
+    instance_type: mac_mini_m2
+    max_build_duration: 9
+    integrations:
+      app_store_connect: crowe_app_store_connect
+    scripts:
+      - name: Verify Apple processing and enable Spore Run Internal only
+        script: |
+          set -euo pipefail
+          set +x
+          py="$(dirname "$(command -v app-store-connect)")/python3"
+          if [[ ! -x "$py" ]] || ! "$py" -c 'import jwt,cryptography' 2>/dev/null; then
+            py="$HOME/.local/share/uv/tools/codemagic-cli-tools/bin/python"
+          fi
+          if [[ ! -x "$py" ]] || ! "$py" -c 'import jwt,cryptography' 2>/dev/null; then
+            work="$(mktemp -d)"
+            python3 -m venv "$work/check"
+            py="$work/check/bin/python"
+            "$py" -m pip install -q --only-binary=:all: 'PyJWT[crypto]==2.10.1'
+          fi
+          "$py" -u Unreal/ci/internal_release.py
