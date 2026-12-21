@@ -18,6 +18,7 @@ for file in Tests/*.cpp; do
     xcrun otool -l "$work/$name.o" | grep -E 'platform +(IOS|iOS|2) *$'
 done
 python3 Tests/Packaging.py
+python3 Tests/Studio.py
 python3 Tools/export_strike.py | cmp - ../WebPreview/dist/strike.js
 echo "Portable iOS C++ checks passed. The engine module still requires UnrealBuildTool."
 # Confirm the device commands exist in this Xcode without requiring a USB device.

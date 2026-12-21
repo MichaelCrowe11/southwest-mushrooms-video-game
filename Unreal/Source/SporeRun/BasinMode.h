@@ -6,6 +6,8 @@
 #include "Refuge.h"
 #include "CopperWash.h"
 #include "GameFramework/SaveGame.h"
+#include "Whisperfall.h"
+#include "WhisperScore.h"
 #include "BasinMode.generated.h"
 
 UCLASS()
@@ -15,6 +17,7 @@ public:
  UPROPERTY(SaveGame) int32 Stage=0;
  UPROPERTY(SaveGame) int32 Endings=0;
  UPROPERTY(SaveGame) int32 RefugeBits=0;
+ UPROPERTY(SaveGame) int32 WhisperBits=0;
  UPROPERTY(SaveGame) bool NeedsDuel=false;
 };
 class ACameraActor;
@@ -36,6 +39,26 @@ public:
  virtual void DrawHUD() override;
 private:
  Spore::Campaign Journey;
+ Spore::Whisperfall Expedition;
+ Spore::Score Music;
+ UPROPERTY(Transient) TObjectPtr<class USoundWaveProcedural> ScoreStream;
+ UPROPERTY(Transient) TObjectPtr<class UAudioComponent> ScoreVoice;
+ UPROPERTY(Transient) TObjectPtr<class UTexture2D> StudioLogo;
+ AStaticMeshActor *Valley=nullptr,*Vault=nullptr,*Trader=nullptr,*Warden=nullptr,*Shock=nullptr,*BurstRing=nullptr,*Guide=nullptr;
+ class UDirectionalLightComponent* KeyLight=nullptr;
+ class UExponentialHeightFogComponent* FogLayer=nullptr;
+ class UProceduralMeshComponent *Curtain=nullptr,*Dust=nullptr;
+ float StudioTime=0,SurfaceTime=0,FootTime=0;
+ int MapIndex=0;
+ bool Underground=false;
+ void PrepareValley(class UMaterialInterface* Material);
+ void UpdateValley(double Now,float Dt);
+ void UpdateScore(bool Moving);
+ void HandleVisit(Spore::Whisperfall::Event Event);
+ void ShowMap();
+ void RoamHUD();
+ void MapLabel(const FString& Text,float U,float V,float W,float H,FLinearColor Ink);
+ void Shot(double Seconds);
  Spore::Refuge Village;
  AStaticMeshActor *Keeper=nullptr,*Bells[3]={},*VillageSign=nullptr,*Charm=nullptr;
  class UProceduralMeshComponent* Ribbon=nullptr;
