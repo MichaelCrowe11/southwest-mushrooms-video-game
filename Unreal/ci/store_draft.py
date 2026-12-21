@@ -1,12 +1,13 @@
-"""Prepare Spore Run's unreleased US base price and publisher declaration.
+"""Prepare Spore Run's unreleased US base price only.
 Never replace existing custom territory prices, change availability, attach a
 build, submit for review, enroll in an agreement or release the app.
 """
+import time
+from datetime import date
 from decimal import Decimal
 from internal_release import APP, BUNDLE, VERSION, AppleError, apple, one
 
 APP_PATH = 'apps/' + APP
-DECLARATION = 'DOES_NOT_USE_THIRD_PARTY_CONTENT'
 USD = Decimal('2.99')
 
 
@@ -39,18 +40,6 @@ def draft():
     return v['id'], app.get('contentRightsDeclaration')
 
 
-def rights():
-    _, declaration = draft()
-    if declaration is None:
-        body = ref('apps', APP)
-        body['data']['attributes'] = {'contentRightsDeclaration': DECLARATION}
-        apple(APP_PATH, method='PATCH', data=body)
-        declaration = apple(APP_PATH)['data']['attributes'].get('contentRightsDeclaration')
-    print('Confirmed content rights', declaration)
-    if declaration != DECLARATION:
-        raise ValueError('Check existing content rights')
-
-
 def point():
     points = apple(APP_PATH+'/appPricePoints', {'filter[territory]': 'USA', 'limit': 200})
     return one([p for p in points['data'] if Decimal(p['attributes']['customerPrice']) == USD],
@@ -58,26 +47,39 @@ def point():
 
 
 def price_status(pid):
-    sc = optional(APP_PATH+'/appPriceSchedule', {'include': 'baseTerritory'})
+    try:
+        sc = apple(APP_PATH+'/appPriceSchedule', {'include':'baseTerritory'})
+    except AppleError as exc:
+        if "HTTP 404 " not in str(exc):
+            raise
+        sc = {'data': None}
     if not sc['data']:
         return 'absent'
     base = sc['data'].get('relationships', {}).get('baseTerritory', {}).get('data') or {}
     print('Schedule base', base.get('id'))
-    manual = apple('appPriceSchedules/'+sc['data']['id']+'/manualPrices',
-                   {'include': 'appPricePoint,territory', 'limit': 200})
-    rows = manual['data']
-    print('Manual price records', len(rows))
+    if base.get('id')!='USA':
+        return 'custom'
+    path = 'appPriceSchedules/'+sc['data']['id']+'/manualPrices'
+    manual = optional(path, {'include':'appPricePoint,territory','limit':200})
+    if manual['data'] is None:
+        # An unpublished app can have a base territory without a price schedule.
+        check=optional(APP_PATH+'/appPriceSchedule',{'include':'manualPrices,baseTerritory'})
+        if not check['data']:
+            return 'absent'
+        return 'unknown'
+    rows=manual['data']
+    print('Manual price records',len(rows))
     if manual.get('links', {}).get('next') or len(rows)>1:
         return 'custom'
     if not rows:
-        return 'absent' if base.get('id') in (None, 'USA') else 'custom'
-    row = rows[0]
-    pp = row['relationships']['appPricePoint']['data']['id']
-    for item in manual.get('included', []):
-        if item['type']=='appPricePoints' and item['id']==pp:
-            print('Base customer price',item['attributes'].get('customerPrice'))
-    if (base.get('id') == 'USA' and pp == pid and not row['attributes'].get('endDate')
-            and not row['attributes'].get('startDate')):
+        return 'absent'
+    row=rows[0]
+    pp=row['relationships']['appPricePoint']['data']['id']
+    region=row['relationships']['territory']['data']['id']
+    start=row['attributes'].get('startDate')
+    if region=='USA' and pp==pid and not row['attributes'].get('endDate') and (
+            not start or date.fromisoformat(start)<=date.today()):
+        print('Verified Apple US base price USD 2.99')
         return 'confirmed'
     return 'existing'
 
@@ -88,57 +90,26 @@ def price():
     state = price_status(pid)
     print('Initial price state', state)
     if state == 'absent':
-        local = '${price-us}'
+        local = '${price1}'
         body = {'data': {'type': 'appPriceSchedules', 'relationships': {
             'app': ref('apps', APP), 'baseTerritory': ref('territories', 'USA'),
             'manualPrices': {'data': [ref('appPrices', local)['data']]}}},
             'included': [{'type': 'appPrices', 'id': local, 'attributes': {'startDate': None},
                           'relationships': {'appPricePoint': ref('appPricePoints', pid)}}]}
         apple('appPriceSchedules', method='POST', data=body)
-        state = price_status(pid)
+        print('Apple accepted the initial price schedule')
+        for delay in (2, 6, 12, 20):
+            time.sleep(delay)
+            state=price_status(pid)
+            if state=='confirmed':
+                break
     print('US price 2.99', state)
     if state != 'confirmed':
         raise ValueError('Check schedule before continuing')
 
 
-def audit():
-    vid, _ = draft()
-    vp = 'appStoreVersions/'+vid
-    print('Build selected',bool(apple(vp+'/relationships/build')['data']))
-    for loc in apple(vp+'/appStoreVersionLocalizations')['data']:
-        a = loc['attributes']
-        print('Metadata',a['locale'],'description length',len(a.get('description') or ''),
-              'support set',bool(a.get('supportUrl')),'keywords set',bool(a.get('keywords')))
-        ss = apple('appStoreVersionLocalizations/'+loc['id']+'/appScreenshotSets',{'include':'appScreenshots'})
-        print('Screenshots',len(ss.get('included',[])))
-    review = optional(vp+'/appStoreReviewDetail')['data']
-    print('Review contact complete',bool(review and all(review['attributes'].get('contact'+field)
-          for field in ('FirstName','LastName','Phone','Email'))))
-    for info in apple(APP_PATH+'/appInfos',{'include':'primaryCategory,ageRatingDeclaration,appInfoLocalizations'})['included']:
-        if info['type']=='appCategories':
-            print('Category',info['id'])
-        if info['type']=='ageRatingDeclarations':
-            print('Rating unanswered fields',sorted(k for k,v in info['attributes'].items() if v is None))
-        if info['type']=='appInfoLocalizations':
-            print('Privacy link set',bool(info['attributes'].get('privacyPolicyUrl')))
-
-
-def availability():
-    res=optional(APP_PATH+'/appAvailabilityV2',{'include':'territoryAvailabilities','limit[territoryAvailabilities]':200})
-    rows=[x['attributes'] for x in res.get('included',[]) if x['type']=='territoryAvailabilities']
-    print('Store availability configured',bool(res['data']),'available territories',sum(bool(x.get('available')) for x in rows))
-
-
 if __name__ == '__main__':
-    failed=[]
-    for check in (rights,price,audit,availability):
-        try:
-            check()
-        except (AppleError, ValueError) as e:
-            print('Check',check.__name__,str(e)[:250])
-            failed.append(check.__name__)
-        except Exception as e:
-            print('Check',check.__name__,type(e).__name__)
-            failed.append(check.__name__)
-    if failed:
-        raise SystemExit('Pending checks: '+', '.join(failed))
+    try:
+        price()
+    except (AppleError,ValueError) as exc:
+        raise SystemExit(str(exc))
