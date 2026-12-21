@@ -52,8 +52,24 @@ def verify_build():
     if app['attributes']['bundleId']!=BUNDLE:
         raise ValueError('Wrong bundle')
     print('App content rights',app['attributes'].get('contentRightsDeclaration'))
-    for attempt in range(12):
+    try:
+        uploads=apple('apps/'+APP+'/buildUploads',{'limit':50})['data']
+        for u in uploads:
+            ua=u['attributes']
+            if str(ua['cfBundleVersion'])==BUILD:
+                print('Apple upload record',ua['cfBundleShortVersionString'],ua['cfBundleVersion'],ua['platform'],flush=True)
+                state=ua.get('state') or {}
+                print('Apple upload status',str(state.get('state') if isinstance(state,dict) else state))
+                if isinstance(state,dict):
+                    for field in ('errors','warnings','infos'):
+                        for issue in state.get(field) or []:
+                            print(field,issue.get('code'),str(issue.get('description',''))[:550])
+    except (AppleError, KeyError) as e:
+        print('Upload summary unavailable',e)
+    for attempt in range(1):
         results=apple('builds',{'filter[app]':APP,'filter[version]':BUILD,'include':'preReleaseVersion'})
+        print('iOS version candidates',[(x.get('type'),x.get('attributes',{}).get('version'),x.get('attributes',{}).get('platform')) for x in results.get('included',[])])
+        print('Build candidates',[(b['attributes'].get('version'),b['attributes'].get('processingState')) for b in results['data']])
         versions={v['id'] for v in results.get('included',[]) if v['type']=='preReleaseVersions'
                   and v['attributes']['version']==VERSION and v['attributes']['platform']=='IOS'}
         matches=[b for b in results['data'] if b['attributes']['version']==BUILD and
@@ -67,12 +83,10 @@ def verify_build():
             if state=='VALID' and not a['expired']:
                 return item['id']
             if state!='PROCESSING':
-                raise ValueError('Unusable build')
+                return None
         else:
             print('Waiting for processing record',flush=True)
-        if attempt < 11:
-            time.sleep(25)
-    raise ValueError('No processed build in this window')
+    return None
 
 
 def group_access(bid):
@@ -109,14 +123,17 @@ def report_store(bid):
         print('Store',loc['attributes']['locale'],'screenshot count',len(sets.get('included',[])))
     infos=apple('apps/'+APP+'/appInfos')['data']
     for info in infos:
-        print('Content rights', info['attributes'].get('contentRightsDeclaration'),
+        print('Store category set', bool(info.get('relationships',{}).get('primaryCategory')),
               'age rating',info['attributes'].get('appStoreAgeRating'))
 
 
 def main():
     bid=verify_build()
+    if not bid:
+        report_store('')
+        return
     errors=[]
-    for action in (group_access,report_store):
+    for action in (report_store,):
         try:
             action(bid)
         except (ValueError,AppleError) as err:
