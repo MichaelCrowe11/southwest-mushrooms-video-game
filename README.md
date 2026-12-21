@@ -1,6 +1,6 @@
-# Southwest Mushrooms • Spore Run
+# Spore Run • Crowe Logic Studios
 
-Play at [Southwest Mushrooms](https://southwestmushrooms.com/pages/spore-run). This branch contains the standalone Spore Run game and iPhone project. The earlier game remains on main. Do not merge this branch over it.
+Whisperfall is an isolated Unreal development branch. The bundled web build is a separate game client.
 
 ## Local development
 

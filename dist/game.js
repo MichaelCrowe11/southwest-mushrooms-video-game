@@ -6,8 +6,6 @@ const sp=['Blue Oyster','Lion’s Mane','Pink Oyster','Gold Oyster','Storm gems'
 const icons=[0,1,2,9,11],skins=['runner','luna','crown'],cost=[0,3,10],labels=['Shiitake','Luna','Sun King'];
 const targetFile=i=>icons[i]+'.webp';
 const haptic=style=>window.webkit?.messageHandlers?.impact?.postMessage(style);
-const films=['watch?v=goiLWZfnyYI','watch?v=9BaXvKDDRGY','@SouthwestMushrooms'];
-const film=i=>'<a target="_blank" rel="noopener" href="https://www.youtube.com/'+films[Math.min(i,2)]+'">'+['Watch the oyster harvest','Tour the grow room','Visit Southwest Mushrooms on YouTube'][Math.min(i,2)]+'</a>';
 const fmt=n=>n.toLocaleString('en-US');
 const svg=(id,cls='')=>'<svg class="'+cls+'"><use href="#'+id+'"/></svg>';
 const button=(act,label,cls='gold')=>'<button class="'+cls+'" data-a="'+act+'">'+label+'</button>';
@@ -24,12 +22,12 @@ function loadArt(key){
  if(!loaded.has(key))loaded.set(key,new Promise((resolve,reject)=>{
   const i=imgs[key]=new Image();
   i.onload=resolve;i.onerror=()=>{loaded.delete(key);reject(new Error('Missing art '+key))};
-  i.src=key+(key==='southwest-mushrooms'?'.png':'.webp')
+  i.src=key+(key==='cls'?'.svg':'.webp')
  }));
  return loaded.get(key)
 }
 async function loadRoute(i){
- const needed=[skies[i],skins[memory.skin],'sand','southwest-mushrooms',...Array.from({length:18},(_,n)=>n)];
+ const needed=[skies[i],skins[memory.skin],'sand','cls',...Array.from({length:18},(_,n)=>n)];
  if(i===4)needed.push('boss');
  await Promise.all(needed.map(loadArt));
  // Release full-resolution backgrounds and animation sheets from previous routes.
@@ -551,7 +549,7 @@ function object(o,z){
  if(t==='finish'){
   for(let n=-8;n<8;n++)for(let j=0;j<2;j++){ctx.fillStyle=(n+j)%2?'#fff9ca':'#11343d';ctx.fillRect(x+n*w*.2,y-j*.08*w,.203*w,.081*w)}
   for(let a of [-1,1])beam(x+a*1.54*w,y,x+a*1.54*w,y-w*1.73,w*.037,'#582c23');
-  ctx.fillStyle='#084951';ctx.fillRect(x-1.56*w,y-1.7*w,w*3.12,w*.4);ctx.fillStyle='#ffec83';ctx.font=w*.27+'px Lilita';ctx.textAlign='center';ctx.fillText('SPORE RUN',x,y-w*1.41,w*2.93);ctx.fillStyle='#fff6dc';ctx.beginPath();ctx.arc(x,y-w*1.97,w*.36,0,2*PI);ctx.fill();ctx.drawImage(imgs['southwest-mushrooms'],x-.34*w,y-2.31*w,w*.68,w*.68);return
+  ctx.fillStyle='#084951';ctx.fillRect(x-1.56*w,y-1.7*w,w*3.12,w*.4);ctx.fillStyle='#ffec83';ctx.font=w*.27+'px Lilita';ctx.textAlign='center';ctx.fillText('SPORE RUN',x,y-w*1.41,w*2.93);ctx.fillStyle='#080c14';ctx.beginPath();ctx.arc(x,y-w*1.97,w*.36,0,2*PI);ctx.fill();ctx.drawImage(imgs['cls'],x-.34*w,y-2.31*w,w*.68,w*.68);return
  }
  if(t==='rock'){drawShadow(x,y,w);ctx.drawImage(glow,x-w*.64,y-w*1.04,w*1.28,w*1.28);sprite(16,x,y-w*(.05+.05*sin(9*G.age+o.z)),w*.78);return}
  if(t==='heal'){ctx.drawImage(halo,x-.48*w,y-.94*w,w*.96,w*.96);sprite(15,x,y-w*.16,w*.62);return}
