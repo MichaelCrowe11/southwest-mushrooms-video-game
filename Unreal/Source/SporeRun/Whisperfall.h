@@ -19,7 +19,7 @@ struct EchoWarden {
  void begin(Run& r,int hearts){
   *this=EchoWarden{};active=true;r.hp=hearts;
  }
- Cue step(Run& r,float dt,bool attack,bool dash,bool pulse){
+ Cue step(Run& r,float dt,bool attack,bool dash,bool pulse,float reach=0,int bonus=0){
   if(!active)return Cue::None;
   const bool stageTwo=second();
   beat+=dt;burst=std::max(0.f,burst-dt);flare=std::max(0.f,flare-dt);
@@ -45,8 +45,8 @@ struct EchoWarden {
   }
   Cue result=Cue::None;
   if(pulse&&charge==3){
-   charge=0;life-=5;burst=.5f;flare=.45f;result=Cue::Special;
-  }else if(hit&&distance<Strike::reach[combo.move]+72){
+   charge=0;life-=5+bonus;burst=.5f;flare=.45f;result=Cue::Special;
+  }else if(hit&&distance<Strike::reach[combo.move]+72+reach){
    life-=Strike::power[combo.move];combo.impact();flare=.16f;charge=std::min(3,charge+1);result=Cue::Impact;
   }
   if(!stageTwo&&second()){beat=0;cycle=1;resolved=warned=false;}
@@ -106,7 +106,7 @@ struct Whisperfall {
  }
  Event decide(bool saveRoots){
   if(scene!=Scene::Choice||!defeated||choice)return Event::None;
-  choice=saveRoots?1:2;play(Scene::After);tracking=Door;
+  choice=saveRoots?1:2;play(Scene::After);tracking=Seed;
   return saveRoots?Event::Roots:Event::Homes;
  }
  Event visit(Run& r,bool pulse,bool extraHeart){
@@ -133,11 +133,11 @@ struct Whisperfall {
   if(!fresh)return Event::None;
   return i==Crossing?Event::Welcome:Event::Discovered;
  }
- void locomotion(Run& r,float dt,Point move,bool jump,bool dash,bool glide,const Refuge& village){
+ void locomotion(Run& r,float dt,Point move,bool jump,bool dash,bool glide,const Refuge& village,float pace=1.f){
   if(r.height<=0)airUsed=false;
   if(boots&&jump&&!airUsed&&r.height>0){r.vz=594;airUsed=true;}
   if(choice==1)r.energy=std::min(1.f,r.energy+dt*.28f);
-  village.explore(r,dt,move,jump,dash,glide);
+  village.explore(r,dt,move,jump,dash,glide,pace);
   if(inside){
    r.pos.x=std::clamp(r.pos.x,303.f,3430.f);
    float width=r.pos.x>1590&&r.pos.x<3200?774.f:435.f;
@@ -150,8 +150,8 @@ struct Whisperfall {
    }
   }else if(r.pos.y>-704&&r.pos.y< -260)r.pos.x=std::max(-1230.f,r.pos.x);
  }
- EchoWarden::Cue combat(Run& r,float dt,bool attack,bool dash,bool pulse){
-  auto result=boss.step(r,dt,attack,dash,pulse);
+ EchoWarden::Cue combat(Run& r,float dt,bool attack,bool dash,bool pulse,float reach=0,int bonus=0){
+  auto result=boss.step(r,dt,attack,dash,pulse,reach,bonus);
   if(result==EchoWarden::Cue::Victory){defeated=true;tracking=Seed;seen|=1<<Warden;}
   return result;
  }

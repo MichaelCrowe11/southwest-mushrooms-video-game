@@ -36,9 +36,9 @@ struct Refuge {
   }
   return Event::None;
  }
- void explore(Run& run,float dt,Point move,bool jump,bool dash,bool glide)const{
+ void explore(Run& run,float dt,Point move,bool jump,bool dash,bool glide,float pace=1.f)const{
   run.act=Act::Rescue;
-  run.tick(dt,move,jump,dash,glide,true);
+  run.tick(dt,move,jump,dash,glide,true,pace);
  }
  void train(Run& run,float dt)const{
   if(count()>=1)run.energy=std::min(1.f,run.energy+dt*(pin?.42f:.08f));

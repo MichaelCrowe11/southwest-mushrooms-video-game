@@ -1,5 +1,5 @@
 // Export the same vertices and surface atlas used by the native game.
-#include "../Source/SporeRun/WhisperArt.h"
+#include "../Source/SporeRun/RegionArt.h"
 #include <fstream>
 #include <iostream>
 #include <iomanip>
@@ -24,6 +24,10 @@ int main(){
  Model sky;sky.sky();dump("Sky",sky);
  Landscape valley;valley.basin();valley.lake();valley.flow(1.35);dump("Basin",valley);
  Landscape cave;cave.grotto();cave.drift(1.35);dump("Grotto",cave);
+ const char* regions[]={"Depths","Canopy","Kingdom","Network"};
+ for(int r=3;r<=6;++r){
+  RegionArt map;map.biome(r,1);dump(regions[r-3],map);
+ }
  for(int j=0;j<2;j++){
   Model body;body.face(j==1);dump(j?"Pip":"Courier",body);
   Model hand;hand.glove(j?1:-1);dump(j?"Right":"Left",hand);

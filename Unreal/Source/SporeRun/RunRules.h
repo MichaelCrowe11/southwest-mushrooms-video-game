@@ -39,7 +39,7 @@ struct Run {
    if(++hits==3)begin(act==Act::Gate?(crew?Act::Heart:Act::Dive):Act::Ending);
   }
  }
- void tick(float dt,Point stick,bool jump,bool burst,bool glide,bool roam=false){
+ void tick(float dt,Point stick,bool jump,bool burst,bool glide,bool roam=false,float pace=1.f){
   time+=dt;flash=std::max(0.f,flash-dt);
   if(act==Act::Lake){if(time>=7)begin(Act::Choice);return;}
   if(act==Act::Choice||act==Act::Ending)return;
@@ -52,7 +52,7 @@ struct Run {
   if(glide&&act!=Act::Dawn&&vz< -120&&energy>0){vz=-120;energy=std::max(0.f,energy-dt*.66f);}
   height=std::max(0.f,height+vz*dt);
   if(height==0)vz=0;
-  float speed=dash>0?1450.f:mag>.1f?std::min(1.f,mag)*(battle()?435:575):0;
+  float speed=dash>0?1450.f:mag>.1f?std::min(1.f,mag)*(battle()?435:575)*pace:0;
   dash=std::max(0.f,dash-dt);
   pos.x=std::clamp(pos.x+dir.x*speed*dt,roam?-1590.f:-650.f,roam?5060.f:3900.f);
   pos.y=std::clamp(pos.y+dir.y*speed*dt,-1300.f,1300.f);

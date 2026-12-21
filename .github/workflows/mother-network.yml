@@ -1,0 +1,40 @@
+name: Mother Network checks
+on:
+  push:
+    branches: [spore-run-unreal-59-mother-network]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mother-network-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apple:
+    name: Portable gameplay, visual budgets and iOS metadata
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate camera metadata using disposable IPA fixtures
+        run: python3 Unreal/Tests/CameraMetadata.py
+      - name: Test on Mac and cross-compile for arm64 iPhone
+        run: bash Unreal/ci/apple-check.sh
+      - name: Run StoreKit tests
+        run: bash Commerce/check.sh
+
+  sporecloud:
+    name: SporeCloud on Node 24
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    container: node:24-bookworm
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run service tests
+        working-directory: Services/SporeCloud
+        run: node --test

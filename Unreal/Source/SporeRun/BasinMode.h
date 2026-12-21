@@ -8,6 +8,9 @@
 #include "GameFramework/SaveGame.h"
 #include "Whisperfall.h"
 #include "WhisperScore.h"
+#include "MemoryRoad.h"
+#include "MemoryTrial.h"
+#include "Climate.h"
 #include "BasinMode.generated.h"
 
 UCLASS()
@@ -18,6 +21,9 @@ public:
  UPROPERTY(SaveGame) int32 Endings=0;
  UPROPERTY(SaveGame) int32 RefugeBits=0;
  UPROPERTY(SaveGame) int32 WhisperBits=0;
+ UPROPERTY(SaveGame) int32 RegionBits=0;
+ UPROPERTY(SaveGame) int32 SkillBits=0;
+ UPROPERTY(SaveGame) int32 StoryBits=0;
  UPROPERTY(SaveGame) bool NeedsDuel=false;
 };
 class ACameraActor;
@@ -41,6 +47,17 @@ private:
  Spore::Campaign Journey;
  Spore::Whisperfall Expedition;
  Spore::Score Music;
+ Spore::MemoryRoad Atlas;
+ Spore::MemoryTrial Trial;
+ Spore::Climate ClimateState;
+ bool JournalOpen=false;
+ int JournalIndex=7,LoadedRegion=-1,LoadedTier=-1,WornSpecies=0;
+ AStaticMeshActor *District=nullptr,*Motes=nullptr,*Relics[4]={};
+ class UProceduralMeshComponent *SkyFX=nullptr,*CourierBody=nullptr;
+ void UpdateNetwork(double Seconds,float Delta,bool Refresh);
+ void NetworkHUD();
+ void SelectEntry(int Index);
+ void MemoryShot();
  UPROPERTY(Transient) TObjectPtr<class USoundWaveProcedural> ScoreStream;
  UPROPERTY(Transient) TObjectPtr<class UAudioComponent> ScoreVoice;
  UPROPERTY(Transient) TObjectPtr<class UTexture2D> StudioLogo;

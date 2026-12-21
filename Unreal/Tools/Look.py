@@ -46,9 +46,22 @@ def obj(name,p=(0,0,0),yaw=0,scale=1,parent=None):
  o.location=Vector(p)*.01;o.rotation_euler.z=yaw;o.scale=(scale,)*3;o.parent=parent
  return o
 view=os.getenv("VIEW","portrait")
-obj("Grotto" if view=="grotto" else "Basin")
+regions={
+ # Courier position, colour of skylight, rim and foreground lamps.
+ "depths":((1610,-112),(.09,.29,.77),(.17,.97,1.),(1.,.29,.67)),
+ "canopy":((1450,114),(.69,.82,1.),(1.,.90,.52),(1.,.65,.31)),
+ "kingdom":((1110,-82),(.32,.19,.38),(1.,.25,.08),(1.,.53,.24)),
+ "network":((1200,-176),(.37,.13,.72),(1.,.58,.21),(.33,.56,1.))
+}
+if view in regions:
+ obj(view.capitalize())
+ sc.view_settings.exposure=.12 if view=="canopy" else .48
+ mat.cycles.emission_sampling="NONE"
+ sc.cycles.max_bounces=0
+else:
+ obj("Grotto" if view=="grotto" else "Basin")
 sky=obj("Sky")
-sky.hide_render=view=="grotto"
+sky.hide_render=view=="grotto" or view in regions
 sky.visible_shadow=False
 sky.visible_diffuse=False
 sky.visible_glossy=False
@@ -67,7 +80,19 @@ def lamp(loc,target,power,radius,color,sun=False):
  else:data.shape='DISK';data.size=radius
  o=bpy.data.objects.new('Softbox',data);sc.collection.objects.link(o);o.location=loc
  o.rotation_euler=(Vector(target)-Vector(loc)).to_track_quat('-Z','Y').to_euler()
-if view=='grotto':
+if view in regions:
+ (x,y),skycolor,rim,fill=regions[view]
+ bg.inputs[0].default_value=(*skycolor,1)
+ bright=1.6 if view=="canopy" else 1.
+ lamp((x*.01+2,4,5),(x*.01,0,1),1280*bright,3,rim)
+ lamp((x*.01-3,-3,4),(x*.01,0,1),760*bright,4,fill)
+ lamp((x*.01-1,1,5),(x*.01,0,1),450,4,(1,.86,.67))
+ lamp((26,-5,5),(27,0,0),1700*bright,5,skycolor)
+ lamp((36,3,7),(37,0,2),2600*bright,6,rim)
+ if view!="depths":
+  lamp((37,-10,22),(42,0,4),12000*bright,12,(1.,.79,.64))
+  lamp((5,4,18),(15,0,4),13000*bright,14,skycolor)
+elif view=='grotto':
  bg.inputs[0].default_value=(.046,.08,.25,1)
  lamp((7,2,5),(5,0,1),850,4,(.16,.83,1))
  lamp((3,-3,4),(5,0,1),440,4,(1,.56,.37))
@@ -79,7 +104,11 @@ else:
  lamp((2+off,-3,4),(off,0,1),350,4,(1,.84,.69))
  lamp((-4+off,-1,3),(off,0,1),220,3,(.49,.85,1))
 cam=bpy.data.cameras.new('Scout');o=bpy.data.objects.new('Scout',cam);sc.collection.objects.link(o);sc.camera=o
-if view=='portrait':
+if view in regions:
+ runner('Courier',(x,y,69),.14,1,22)
+ runner('Pip',(x+214,y-166,47),-.17,.68,-17)
+ loc=(x*.01-6.04,y*.01-1.34,2.44);focus=(x*.01+2.7,y*.01+.84,2.68);cam.lens=19
+elif view=='portrait':
  runner('Courier',(-48,0,69),-1.17,1,18)
  runner('Pip',(129,46,46),-1.95,.68,-9)
  loc=(1.42,-5.98,1.28);focus=(.04,.14,1.1);cam.lens=44

@@ -72,7 +72,7 @@ struct Model {
    return warp(Tau*u,r,-.5*sqrt(1-v*v));
   },tex==Azure?.62:.11);
  }
- void face(bool blue){
+ void face(bool blue,int lineage=0){
   oval({0,0,-4},{43,43,51},0xfce0bb,Ivory);
   oval({0,0,44},{53,54,48},0xfff1d1,Ivory);
   for(double d:{-1.,1.}){
@@ -85,6 +85,13 @@ struct Model {
   oval({53,0,30},{1.5,5.8,2.3},0xef5360);
   cap({0,0,87},107,66,blue?Azure:Chestnut,blue?.16:-.038,true);
   if(blue)cap({-12,51,92},62,42,Rose,.34);
+  if(lineage==2){
+   for(int k=0;k<26;k++){
+    double a=Tau*k/26;
+    oval({82*cos(a),82*sin(a),91+6*sin(5*a)},{20,20,24+9*cos(3*a)},0xffedbf,Ivory,0,0,1,10);
+   }
+   cap({0,0,96},103,69,Ivory,-.04,true);
+  }
   unsigned scarf=blue?0xdf275b:0x008f95;
   for(int j=0;j<3;j++)oval({0,0,10.+j*5},{56,59,10},scarf,Weave,0,.08-j*.063);
   oval({49,12,11},{12,14,11},scarf,Weave);

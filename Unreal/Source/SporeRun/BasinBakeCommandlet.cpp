@@ -33,7 +33,11 @@ int32 UBasinBakeCommandlet::Main(const FString&){
  auto Byte=[](double Value){return uint8(FMath::Clamp(Value,0.,255.));};
  for(int32 Y=0;Y<N;Y++)for(int32 X=0;X<N;X++){
   auto C=BasinArt::pixel(X,Y);
-  Pixels[X+Y*N]=FColor(Byte(C.r),Byte(C.g),Byte(C.b),255);
+  // Keep the alpha channel linear, with pigment variation breaking up highlights.
+  constexpr double Roughness[]={.53,.32,.33,.38,.86,.92,.84,.65,.73,.48,.37,.28,.12,.89,.40,.72};
+  int32 Tile=X/BasinArt::Cell+4*(Y/BasinArt::Cell);
+  double Grain=.09*(.5-(C.r+C.g+C.b)/765.);
+  Pixels[X+Y*N]=FColor(Byte(C.r),Byte(C.g),Byte(C.b),Byte(255*(Roughness[Tile]+Grain)));
  }
  Sheet->Source.Init(N,N,1,1,TSF_BGRA8,reinterpret_cast<const uint8*>(Pixels.GetData()));
  Sheet->SRGB=true;
@@ -51,6 +55,7 @@ int32 UBasinBakeCommandlet::Main(const FString&){
     !Edit::ConnectMaterialExpressions(Dye,TEXT(""),Color,TEXT("B"))||
     !Edit::ConnectMaterialExpressions(Color,TEXT(""),Emission,TEXT("A"))||
     !Edit::ConnectMaterialExpressions(Dye,TEXT("A"),Emission,TEXT("B"))||
+    !Edit::ConnectMaterialProperty(Sample,TEXT("A"),MP_Roughness)||
     !Edit::ConnectMaterialProperty(Color,TEXT(""),MP_BaseColor)||
     !Edit::ConnectMaterialProperty(Emission,TEXT(""),MP_EmissiveColor)){
   UE_LOG(LogTemp,Error,TEXT("Could not connect the Basin surface material"));return 2;

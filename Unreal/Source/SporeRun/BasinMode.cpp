@@ -54,6 +54,7 @@ static void ShowTree(AStaticMeshActor* Root,bool Visible){
  Root->GetRootComponent()->SetHiddenInGame(!Visible,true);
 }
 void ABasinHUD::ToggleExploration(){
+ JournalOpen=false;Atlas.region=0;Trial=Spore::MemoryTrial{};
  if(Exploring){
   Expedition.leave();Exploring=false;Journey=Suspended;Yaw=SavedYaw;Prologue=WasPrologue;
   if(Prologue){
@@ -76,6 +77,7 @@ void ABasinHUD::ToggleExploration(){
 }
 void ABasinHUD::SaveProgress(){
  auto* Save=NewObject<USporeCheckpoint>();
+ Save->RegionBits=Atlas.worldBits();Save->SkillBits=Atlas.skills();Save->StoryBits=Atlas.story.pack();
  Save->WhisperBits=Expedition.pack();Save->RefugeBits=Village.pack();const auto& Checkpoint=Exploring?Suspended:Journey;
  Save->Stage=Checkpoint.stage;Save->Endings=Checkpoint.endings;
  Save->NeedsDuel=Exploring&&WasPrologue;
@@ -85,7 +87,7 @@ void ABasinHUD::BeginPlay(){
  Super::BeginPlay();
  if(UGameplayStatics::DoesSaveGameExist(SlotName,0)){
   if(auto* Save=Cast<USporeCheckpoint>(UGameplayStatics::LoadGameFromSlot(SlotName,0)))
-   {Journey.load(Save->Stage,Save->Endings);Village.restore(Save->RefugeBits);Expedition.restore(Save->WhisperBits);Prologue=Save->NeedsDuel;}
+   {Journey.load(Save->Stage,Save->Endings);Village.restore(Save->RefugeBits);Expedition.restore(Save->WhisperBits);Atlas.restore(Save->RegionBits,Save->SkillBits,Save->StoryBits,Expedition);Prologue=Save->NeedsDuel;}
  }
  PlayerOwner->bAutoManageActiveCameraTarget=false;
  PlayerOwner->bShowMouseCursor=true;
@@ -112,7 +114,8 @@ void ABasinHUD::BeginPlay(){
  PrepareValley(Surface);
  auto MakeRunner=[&](bool Courier){
   auto* Root=joint(GetWorld(),nullptr,FVector::ZeroVector);
-  runner(GetWorld(),Surface,Root,Courier,Hands,Legs);
+  auto* Body=runner(GetWorld(),Surface,Root,Courier,Hands,Legs);
+  if(Courier)CourierBody=Body;
   return Root;
  };
  Hero=MakeRunner(true);Pip=MakeRunner(false);Pip->SetActorScale3D(FVector(.68));
@@ -215,6 +218,8 @@ void ABasinHUD::Tick(float Dt){
  const bool CanExplore=(Exploring||Prologue||Journey.waiting)&&Expedition.scene==Reel::None;
  bool ToggleMap=Press(EKeys::M)||Press(EKeys::Gamepad_Special_Left);
  const bool HadMap=Expedition.chart;
+ bool JournalKey=Press(EKeys::K)||Press(EKeys::Gamepad_LeftShoulder);
+ int Selection=-1;
  bool SwitchWorld=Press(EKeys::F)||Press(EKeys::Gamepad_Special_Right);
  float Turn=float(Down(EKeys::Right))-Down(EKeys::Left)+PlayerOwner->GetInputAnalogKeyState(EKeys::Gamepad_RightX);
  for(int i=0;i<5;i++){
@@ -223,7 +228,10 @@ void ABasinHUD::Tick(float Dt){
   if(Touch){
    U/=Screen.X;V/=Screen.Y;
    using Pad=Spore::PhoneInput;
-   if(HadMap){
+   if(JournalOpen){
+    if(!Held[i])Selection=Spore::MemoryRoad::hit(U,V);
+   }else if(Exploring&&!HadMap&&Expedition.scene==Reel::None&&Spore::MemoryRoad::journal.contains(U,V))JournalKey|=!Held[i];
+   else if(HadMap){
     if(!Held[i]&&!Expedition.select(U,V)&&V>.765f)Expedition.chart=false;
    }else if(Exploring&&Expedition.scene==Reel::None&&Route::mapKey.contains(U,V))ToggleMap|=!Held[i];
    else if(CanExplore&&Pad::roam.contains(U,V))SwitchWorld|=!Held[i];
@@ -240,11 +248,30 @@ void ABasinHUD::Tick(float Dt){
   Held[i]=Touch;
  }
  FootTime=FMath::Max(0.f,FootTime-Dt);
- UpdateScore(!HadMap&&Expedition.scene==Reel::None&&StudioTime<=0&&
+ UpdateScore(!JournalOpen&&!Atlas.story.playing&&!HadMap&&Expedition.scene==Reel::None&&StudioTime<=0&&
   ((Journey.arcade()&&!Journey.waiting&&!Prologue)||FMath::Abs(X)+FMath::Abs(Y)>.18f));
  if(StudioTime>0){
   StudioTime=Attack||Use||Jump||SwitchWorld||Burst?0.f:FMath::Max(0.f,StudioTime-Dt);
   return;
+ }
+ if(Atlas.story.playing){
+  if(Atlas.story.choosing){
+   if(Use||Burst)Atlas.story.decide(Use);
+  }else Atlas.story.advance(Dt,Use||Attack||Burst||Jump);
+  if(Atlas.story.playing)MemoryShot();
+  else{SaveProgress();Music.chime();}
+  return;
+ }
+ if(JournalOpen){
+  if(JournalKey||ToggleMap||SwitchWorld||Burst||Press(EKeys::Escape)){JournalOpen=false;return;}
+  if(Press(EKeys::Down)||Press(EKeys::Gamepad_DPad_Down))JournalIndex=(JournalIndex+1)%13;
+  if(Press(EKeys::Up)||Press(EKeys::Gamepad_DPad_Up))JournalIndex=(JournalIndex+12)%13;
+  if(Use||Jump||Press(EKeys::Enter))Selection=JournalIndex;
+  if(Selection>=0)SelectEntry(Selection);
+  return;
+ }
+ if(Exploring&&!HadMap&&Expedition.scene==Reel::None&&!Expedition.boss.active&&(JournalKey||(ToggleMap&&Atlas.deep()))){
+  JournalOpen=true;JournalIndex=Atlas.deep()?Atlas.region:7;return;
  }
  if(HadMap){
   if(ToggleMap||SwitchWorld||Press(EKeys::Escape))Expedition.chart=false;
@@ -307,8 +334,14 @@ void ABasinHUD::Tick(float Dt){
   }
   return;
  }
- if(Exploring){
+ if(Exploring&&Use&&Atlas.portal(Expedition,Run)){
+  Trial=Spore::MemoryTrial{};CaptionLeft=0;
+  if(Atlas.story.playing){MemoryShot();return;}
+  Yaw=Run.dir.x<0?PI:0;Use=Jump=Attack=Burst=false;X=Y=0;
+  Music.chime();SaveProgress();
+ }else if(Exploring&&!Atlas.deep()){
   auto Event=Expedition.visit(Run,Use,Expedition.choice==2||(Village.finished&&!Village.pin));
+  if(Event==Route::Event::Challenge)Run.hp+=Atlas.hearts();
   HandleVisit(Event);
   if(Event==Route::Event::Enter||Event==Route::Event::Leave){Use=Jump=Attack=Burst=false;X=Y=0;}
  }
@@ -333,6 +366,7 @@ void ABasinHUD::Tick(float Dt){
  if(Run.battle())Yaw=FMath::Atan2(-Run.pos.y,3000.f-Run.pos.x);
 
  const Spore::Point Move{X*FMath::Cos(Yaw)-Y*FMath::Sin(Yaw),Y*FMath::Cos(Yaw)+X*FMath::Sin(Yaw)};
+ const bool TrialUse=Use,TrialAttack=Attack;
  float Remaining=FMath::Min(Dt,.15f);
  while(Remaining>.00001f){
   float Step=FMath::Min(Remaining,1.f/90);
@@ -342,8 +376,13 @@ void ABasinHUD::Tick(float Dt){
   if(!Exploring&&Expedition.choice==1&&!Journey.arcade())Run.energy=FMath::Min(1.f,Run.energy+Step*.28f);
   if(Exploring){
    bool CanDash=Burst&&Run.dash<=0&&Run.energy>=.5f;
-   Expedition.locomotion(Run,Step,Move,Jump,Burst,Glide,Village);
-   auto Result=Expedition.combat(Run,Step,Attack,CanDash,Use);
+   Atlas.sustain(Run,Expedition,Step,Glide,Jump,3+Atlas.hearts()+int(Village.finished&&!Village.pin));
+   Expedition.locomotion(Run,Step,Move,Jump,Burst,Glide,Village,Atlas.pace());
+   if(Atlas.deep()){
+    Run.pos.x=FMath::Min(Run.pos.x,3250.f);
+    Run.pos.y=FMath::Clamp(Run.pos.y,-560.f,560.f);
+   }
+   auto Result=Expedition.combat(Run,Step,Attack,CanDash,Use,Atlas.reach(),Atlas.pulsePower());
    if(Result==Contact::Warn)PlayDuelCue(this,Spore::Cue::Windup);
    if(Result==Contact::Parry)PlayDuelCue(this,Spore::Cue::Dodge);
    if(Result==Contact::Impact||Result==Contact::Hurt||Result==Contact::Special)Music.impact();
@@ -360,6 +399,13 @@ void ABasinHUD::Tick(float Dt){
   }else Journey.tick(Step,Move,Jump,Burst,Glide,Use,Attack);
   Remaining-=Step;Jump=Burst=Use=Attack=false;
   if(Journey.waiting)break;
+ }
+ if(Atlas.deep()){
+  int Node=Atlas.nearNode(Run.pos);
+  if(Trial.step(Atlas.region,Node,Run,FMath::Min(Dt,.15f),TrialUse,TrialAttack)){
+   Atlas.claim(Node);Music.chime();SaveProgress();
+   Subtitle=TEXT("Memory recovered    /    +1 skill point");CaptionLeft=2.2f;
+  }
  }
  if(!Switched&&OldStage!=Journey.stage){
   SaveProgress();Yaw=0;
@@ -384,12 +430,18 @@ void ABasinHUD::Tick(float Dt){
  FRotator Facing=FVector(Run.dir.x,Run.dir.y,0).Rotation();
  Facing.Yaw+=M==3?360*U:Sign*Push*33;
  Facing.Pitch-=Push*(M==5?41:13);
+ const float Speed=Road?1.f:FMath::Min(1.f,FMath::Sqrt(X*X+Y*Y));
+ const auto Pose=ClimateState.gait(Run.time,Speed,Run.height,1);
+ P.Z+=Pose.bob;Facing.Pitch+=Pose.lean;
  if(ReturnLeft>0||Run.act==Act::Lake)Facing=FRotator(0,69,0);
  Hero->SetActorLocationAndRotation(P,Facing);
  for(int i=0;i<2;++i){
   float Side=i?1.f:-1.f;
   float Extension=Side==Sign||M==5?Push:-Push*.35f;
-  Hands[i]->GetRootComponent()->SetRelativeLocation(FVector(Extension*88,Side*(52+(M==3?54*FMath::Sin(PI*U):0)),Extension*40-10));
+  auto Limb=ClimateState.gait(Run.time,Speed,Run.height,Side);
+  auto Hand=M?FVector(Extension*88,Side*(52+(M==3?54*FMath::Sin(PI*U):0)),Extension*40-10):FVector(Limb.wristX,Limb.wristY,Limb.wristZ);
+  Hands[i]->GetRootComponent()->SetRelativeLocationAndRotation(Hand,FRotator(M?0:Limb.wristPitch,0,0));
+  Legs[i]->GetRootComponent()->SetRelativeLocationAndRotation(FVector(Limb.bootX,Limb.bootY,Limb.bootZ),FRotator(Limb.bootPitch,0,0));
  }
  const bool Scene=Run.act==Act::Lake||Run.act==Act::Choice;
  const float Progress=Scene?FMath::Clamp(Run.time/5,0.f,1.f):1;
@@ -400,10 +452,6 @@ void ABasinHUD::Tick(float Dt){
  else if(Run.act==Act::Rescue)Friend=FVector(2000,0,49+6*sin(Seconds*2));
  if(ReturnLeft>0)Friend=FVector(2010,102,47);
  Pip->SetActorLocationAndRotation(Friend,(P-Friend).Rotation());
- for(int i=0;i<Legs.Num();i++){
-  float Swing=FMath::Sin(Run.time*14)*(i%2?1:-1)*(Road?1.f:FMath::Min(1.f,FMath::Abs(X)+FMath::Abs(Y)));
-  Legs[i]->GetRootComponent()->SetRelativeLocation(FVector(28*Swing,i%2?21:-21,-49+16*FMath::Abs(Swing)));
- }
  auto Goal=Exploring?Village.next(Run.pos):Run.aim();
  ShowTree(Target,!Exploring&&!Road&&!Journey.waiting&&!Run.battle()&&!Scene&&Run.act!=Act::Ending);
  Target->SetActorRotation(FRotator(0,FMath::RadiansToDegrees(Yaw)+90,0));
@@ -463,6 +511,7 @@ void ABasinHUD::DrawHUD(){
   DrawTexture(StudioLogo.Get(),(Screen.X-W)*.5,(Screen.Y-H)*.5,W,H,0,0,1,1,FLinearColor(1,1,1,Opacity));
   return;
  }
+ if(Exploring&&(JournalOpen||Atlas.story.playing)){NetworkHUD();return;}
  if(Exploring&&(Expedition.scene!=Spore::Whisperfall::Scene::None||Expedition.chart)){RoamHUD();return;}
  if((Exploring||Prologue||Journey.waiting)&&ReturnLeft<=0){
   const auto P=Spore::PhoneInput::roam;
@@ -473,7 +522,7 @@ void ABasinHUD::DrawHUD(){
   DrawRect(FLinearColor(.01,.055,.062,.94),Screen.X*(P.x-P.w*.5),Screen.Y*(P.y-P.h*.5),Screen.X*P.w,Screen.Y*P.h);
   DrawText(Label,FLinearColor(1,.82,.4),Screen.X*P.x-W*.5,Screen.Y*P.y-H*.5,nullptr,S);
  }
- if(Exploring){RoamHUD();return;}
+ if(Exploring){if(Atlas.deep())NetworkHUD();else RoamHUD();return;}
  if(IntroLeft>0){
   TitleShot(IntroLeft>3?TEXT("Pip: If you hear my whistle twice, don't answer."):TEXT("Copper Wash  /  Something stole the second note."));
   return;
@@ -610,6 +659,8 @@ void ABasinHUD::UpdateWash(float Dt,float Axis,bool Tap,bool Leap,bool Dash,bool
  for(int i=0;i<2;i++){
   const float Side=i?1.f:-1.f;
   const float Punch=Side==Hand||MoveId==5||MoveId==6?Reach:-Reach*.35f;
+  Hands[i]->GetRootComponent()->SetRelativeRotation(FRotator::ZeroRotator);
+  Legs[i]->GetRootComponent()->SetRelativeRotation(FRotator::ZeroRotator);
   Hands[i]->GetRootComponent()->SetRelativeLocation(FVector(Punch*98,Side*(52+(MoveId==3?58*FMath::Sin(PI*Fraction):0)),Punch*48-10));
   Legs[i]->GetRootComponent()->SetRelativeLocation(FVector(Side*(26*Reach+FMath::Abs(Axis)*21*sin(Now*13)),Side*21,-49+Reach*11));
  }

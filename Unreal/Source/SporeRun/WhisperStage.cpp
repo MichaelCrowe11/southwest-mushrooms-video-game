@@ -77,11 +77,13 @@ void ABasinHUD::UpdateValley(double Now,float Dt){
   FogLayer->SetStartDistance(InCave?425.f:780.f);
  }
  SurfaceTime+=Dt;
- if(SurfaceTime>=.05f){
+ const bool Refresh=SurfaceTime>=.05f;
+ UpdateNetwork(Now,Dt,Refresh);
+ if(Refresh){
   SurfaceTime=0;
   BasinArt::Landscape Vfx;
-  if(InCave){Vfx.drift(Now);BasinStage::upload(Dust,Vfx,true);}
-  else{
+  if(InCave&&!Atlas.deep()){Vfx.drift(Now);BasinStage::upload(Dust,Vfx,true);}
+  else if(!InCave){
    if(Journey.run.pos.x>2750){Vfx.flow(Now);BasinStage::upload(Curtain,Vfx,true);}
    if(Journey.run.pos.x>150&&Journey.run.pos.x<3820){
     BasinStage::Art Surface;Surface.lake(Now);BasinStage::upload(Lagoon,Surface,true);
@@ -107,8 +109,8 @@ void ABasinHUD::UpdateValley(double Now,float Dt){
   Shock->SetActorScale3D(FVector(Boss.radius()*.01,Boss.radius()*.01,1.45));
  }
  const int Pin=Expedition.tracking;
- Guide->SetActorHiddenInGame(!Exploring||Pin<0||Boss.active||Expedition.scene!=Reel::None);
- if(Pin>=0){
+ Guide->SetActorHiddenInGame(!Exploring||Atlas.deep()||Pin<0||Boss.active||Expedition.scene!=Reel::None);
+ if(Pin>=0&&!Atlas.deep()){
   auto Site=Route::sites[Pin];
   Guide->SetActorLocationAndRotation(FVector(Site.x,Site.y,255+17*sin(Now*3)),FRotator(0,Now*70,0));
  }
@@ -226,6 +228,11 @@ void ABasinHUD::RoamHUD(){
  const int NearSite=Expedition.locate(R.pos);
  int TargetIndex=Expedition.tracking;
  FString Task;
+ if(!B.active){
+  const auto J=Spore::MemoryRoad::journal;
+  DrawRect(Ink,(J.x-J.w/2)*Screen.X,(J.y-J.h/2)*Screen.Y,J.w*Screen.X,J.h*Screen.Y);
+  MapLabel(FString::Printf(TEXT("SKILLS  %d"),Atlas.points(Expedition)),J.x,J.y,.135,.052,Honey);
+ }
  if(B.active){
   Task=FString::Printf(TEXT("ECHO WARDEN    %d / 36     Hearts %d     Pulse %d / 3"),B.life,R.hp,B.charge);
   FramedText(Task,.037,.073,Honey);
@@ -238,7 +245,7 @@ void ABasinHUD::RoamHUD(){
    auto Site=Route::sites[TargetIndex];float D=Spore::distanceTo(R.pos,Site);
    float Rel=FMath::Atan2(Site.y-R.pos.y,Site.x-R.pos.x)-Yaw;
    Task=FString::Printf(TEXT("%s   %.1f m   %s"),*PlaceName(TargetIndex),D/100,cos(Rel)<-.56?TEXT("Behind"):sin(Rel)>.19?TEXT("Right"):sin(Rel)<-.19?TEXT("Left"):TEXT("Ahead"));
-  }else Task=Expedition.inside?Expedition.choice?TEXT("Track the return arch on your map"):TEXT("Follow the glowing roots"):TEXT("Open Map to track a destination");
+  }else Task=Expedition.inside?Expedition.choice?TEXT("Find the Heartseed to enter the Depths"):TEXT("Follow the glowing roots"):TEXT("Open Map to track a destination");
   if(!Expedition.inside&&Village.accepted&&!Village.finished&&TargetIndex<0){
    auto Next=Village.next(R.pos);
    float Rel=FMath::Atan2(Next.y-R.pos.y,Next.x-R.pos.x)-Yaw;
@@ -247,6 +254,7 @@ void ABasinHUD::RoamHUD(){
   if(NearSite==Route::Crossing)Task=Expedition.boots?TEXT("Noa   /   Pulse to talk"):TEXT("Noa   /   Pulse to buy cloud boots for 2 amber");
   if(NearSite==Route::RefugeGate)Task=Village.finished?TEXT("Pulse to change equipment"):TEXT("Pulse to talk to Luna");
   if(NearSite==Route::Falls)Task=TEXT("Pulse to step through the waterfall");
+  if(Expedition.inside&&Expedition.choice&&NearSite==Route::Seed)Task=TEXT("Pulse to enter the Mycelial Depths");
   if(NearSite==Route::Door)Task=TEXT("Pulse to return to the valley");
   FramedText(Task,.101,.067,Cyan);
  }

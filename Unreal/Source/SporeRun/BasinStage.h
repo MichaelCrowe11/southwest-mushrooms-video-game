@@ -49,14 +49,15 @@ inline UProceduralMeshComponent* attach(AStaticMeshActor* Pivot,const Art& Data,
  Part->SetMaterial(0,Surface);
  upload(Part,Data);Part->RegisterComponent();return Part;
 }
-inline void runner(UWorld* World,UMaterialInterface* Surface,AStaticMeshActor* Base,bool IsHero,
+inline UProceduralMeshComponent* runner(UWorld* World,UMaterialInterface* Surface,AStaticMeshActor* Base,bool IsHero,
                    TArray<AStaticMeshActor*>& Gloves,TArray<AStaticMeshActor*>& Boots){
- Art Body;Body.face(!IsHero);attach(Base,Body,Surface);
+ Art Body;Body.face(!IsHero);auto* Torso=attach(Base,Body,Surface);
  for(double Side:{-1.,1.}){
   auto* Fist=joint(World,Base,{0,Side*52,-10});auto* Foot=joint(World,Base,{0,Side*21,-49});
   Art Glove,Boot;Glove.glove(Side);Boot.shoe();
   attach(Fist,Glove,Surface);attach(Foot,Boot,Surface);
   if(IsHero){Gloves.Add(Fist);Boots.Add(Foot);}
  }
+ return Torso;
 }
 }
