@@ -70,7 +70,7 @@ void ABasinHUD::ToggleExploration(){
   ShowTree(Pip,true);ShowTree(Target,true);
   Journey.load(1,Suspended.endings);Journey.waiting=false;Yaw=.26f;
   Expedition.tracking=Expedition.choice?Spore::Whisperfall::Crossing:Spore::Whisperfall::Falls;
-  Subtitle=TEXT("Track a landmark on the map. Visit two to trade with Noa.");CaptionLeft=4;
+  Subtitle=TEXT("Left thumb to move. Swipe right side to look. Follow the falls.");CaptionLeft=4;
 
  }
  if(!Exploring)CaptionLeft=0;
@@ -90,6 +90,8 @@ void ABasinHUD::BeginPlay(){
    {Journey.load(Save->Stage,Save->Endings);Village.restore(Save->RefugeBits);Expedition.restore(Save->WhisperBits);Atlas.restore(Save->RegionBits,Save->SkillBits,Save->StoryBits,Expedition);Prologue=Save->NeedsDuel;}
  }
  PlayerOwner->bAutoManageActiveCameraTarget=false;
+ // The HUD handles touches directly. Avoid a second virtual stick on mobile.
+ PlayerOwner->ActivateTouchInterface(nullptr);
  PlayerOwner->bShowMouseCursor=true;
  Lens=GetWorld()->SpawnActor<ACameraActor>();
  PlayerOwner->SetViewTarget(Lens);
@@ -204,6 +206,7 @@ void ABasinHUD::Tick(float Dt){
  float Y=float(Down(EKeys::D))-Down(EKeys::A)+PlayerOwner->GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
  auto& Run=Journey.run;
  const int OldStage=Journey.stage;
+ const int OldStreak=Journey.streak;
  const int OldHarvest=Journey.harvest;
  const auto Previous=Run.act;
  const int PreviousHits=Run.hits;
@@ -222,31 +225,36 @@ void ABasinHUD::Tick(float Dt){
  int Selection=-1;
  bool SwitchWorld=Press(EKeys::F)||Press(EKeys::Gamepad_Special_Right);
  float Turn=float(Down(EKeys::Right))-Down(EKeys::Left)+PlayerOwner->GetInputAnalogKeyState(EKeys::Gamepad_RightX);
+ using Role=Spore::ThumbControls::Role;
+ using Pad=Spore::PhoneInput;
+ const bool Modal=JournalOpen||HadMap||Atlas.story.playing||Expedition.scene!=Reel::None;
+ const bool Linear=Prologue||Journey.arcade();
+ Thumbs.startFrame();
+ if(Modal)Thumbs.cancel();
  for(int i=0;i<5;i++){
   float U=0,V=0;bool Touch=false;
   PlayerOwner->GetInputTouchState(static_cast<ETouchIndex::Type>(i),U,V,Touch);
-  if(Touch){
-   U/=Screen.X;V/=Screen.Y;
-   using Pad=Spore::PhoneInput;
-   if(JournalOpen){
-    if(!Held[i])Selection=Spore::MemoryRoad::hit(U,V);
-   }else if(Exploring&&!HadMap&&Expedition.scene==Reel::None&&Spore::MemoryRoad::journal.contains(U,V))JournalKey|=!Held[i];
-   else if(HadMap){
-    if(!Held[i]&&!Expedition.select(U,V)&&V>.765f)Expedition.chart=false;
-   }else if(Exploring&&Expedition.scene==Reel::None&&Route::mapKey.contains(U,V))ToggleMap|=!Held[i];
-   else if(CanExplore&&Pad::roam.contains(U,V))SwitchWorld|=!Held[i];
-   else if(U<.44f){
-    X=Pad::axis((Pad::stick.y-V)*2/Pad::stick.h);
-    Y=Pad::axis((U-Pad::stick.x)*2/Pad::stick.w);
-   }else if(Pad::attack.contains(U,V))Attack|=!Held[i];
-   else if(Pad::jump.contains(U,V)){Jump|=!Held[i];Glide=true;}
-   else if(Pad::dash.contains(U,V))Burst|=!Held[i];
-   else if(Pad::pulse.contains(U,V))Use|=!Held[i];
-   else if(!Prologue&&Journey.waiting)Use|=!Held[i];
-   else if(!Prologue&&V<.65f)Turn=U<.72f?-1:1;
+  auto& Finger=Thumbs.role[i];
+  if(!Touch){Finger=Role::Idle;continue;}
+  U/=Screen.X;V/=Screen.Y;
+  if(Finger==Role::Idle){
+   Finger=Role::UI;
+   if(JournalOpen){Selection=Spore::MemoryRoad::hit(U,V);continue;}
+   if(HadMap){if(!Expedition.select(U,V)&&V>.765f)Expedition.chart=false;continue;}
+   if(!Modal&&Exploring&&!Expedition.boss.active&&Spore::MemoryRoad::journal.contains(U,V)){JournalKey=true;continue;}
+   if(!Modal&&Exploring&&Route::mapKey.contains(U,V)){ToggleMap=true;continue;}
+   if(!Modal&&CanExplore&&Pad::roam.contains(U,V)){SwitchWorld=true;continue;}
+   if(!Modal&&!Prologue&&Journey.waiting){Use=true;continue;}
+   Thumbs.begin(i,U,V,!Linear&&!Modal&&!Run.battle()&&!Expedition.boss.active);
+   Attack|=Finger==Role::Hit;
+   Jump|=Finger==Role::Leap;
+   Burst|=Finger==Role::Dodge;
+   Use|=Finger==Role::Interact;
   }
-  Held[i]=Touch;
+  Glide|=Finger==Role::Leap;
+  Thumbs.drag(i,U,V,float(Screen.X/Screen.Y),Linear);
  }
+ if(Thumbs.owns(Role::Walk)){X=Thumbs.forward;Y=Thumbs.side;}
  FootTime=FMath::Max(0.f,FootTime-Dt);
  UpdateScore(!JournalOpen&&!Atlas.story.playing&&!HadMap&&Expedition.scene==Reel::None&&StudioTime<=0&&
   ((Journey.arcade()&&!Journey.waiting&&!Prologue)||FMath::Abs(X)+FMath::Abs(Y)>.18f));
@@ -291,7 +299,7 @@ void ABasinHUD::Tick(float Dt){
  }
  bool Switched=CanExplore&&SwitchWorld&&ReturnLeft<=0;
  if(Switched){
-  ToggleExploration();Jump=Burst=Attack=Use=false;X=Y=Turn=0;
+  ToggleExploration();Thumbs.cancel();Jump=Burst=Attack=Use=false;X=Y=Turn=0;
  }
  StickX=Y;StickY=X;
  const double Seconds=GetWorld()->GetTimeSeconds();
@@ -362,7 +370,7 @@ void ABasinHUD::Tick(float Dt){
  Charm->SetActorRelativeScale3D(FVector(.28,.28,Village.pin?.48:.28));
  if(Journey.waiting&&Attack)Use=true;
  if(Journey.arcade()||Journey.waiting)Yaw=0;
- else Yaw+=Turn*Dt*2;
+ else Yaw+=Turn*Dt*2+Thumbs.rotation;
  if(Run.battle())Yaw=FMath::Atan2(-Run.pos.y,3000.f-Run.pos.x);
 
  const Spore::Point Move{X*FMath::Cos(Yaw)-Y*FMath::Sin(Yaw),Y*FMath::Cos(Yaw)+X*FMath::Sin(Yaw)};
@@ -419,6 +427,7 @@ void ABasinHUD::Tick(float Dt){
   Trail[i]->SetActorHiddenInGame(!Visible);
   if(Visible)Trail[i]->SetActorLocation(FVector(Ahead,Journey.lane(i),Journey.hurdle(i)?28:85));
  }
+ if(Journey.smashFlash>0&&Journey.streak!=OldStreak)Music.impact();
  if(OldHarvest!=Journey.harvest||OldStage!=Journey.stage||Run.act!=Previous||PreviousHits!=Run.hits)PlayCall(this,Run.act==Act::Lake||Run.act==Act::Ending);
  FVector P(Run.pos.x,Run.pos.y,69+Run.height);
  if(ReturnLeft>0)P=FVector(2000,-103,69);
@@ -497,7 +506,9 @@ void ABasinHUD::Tick(float Dt){
  }
  Lens->SetActorLocationAndRotation(Cam,(Aim-Cam).Rotation());
  if(Exploring&&Expedition.scene!=Reel::None){Shot(Seconds);return;}
- Lens->GetCameraComponent()->SetFieldOfView(Scene?57:Journey.strike.stop>0?78:Run.dash>0?96:82);
+ auto* FollowLens=Lens->GetCameraComponent();
+ const float TargetFov=Scene?57.f:Journey.strike.stop>0?80.f:Run.dash>0?88.f:82.f;
+ FollowLens->SetFieldOfView(Scene?TargetFov:FMath::FInterpTo(FollowLens->FieldOfView,TargetFov,Dt,12.f));
  if(FParse::Param(FCommandLine::Get(),TEXT("SporeSmoke"))){
   UE_LOG(LogTemp,Display,TEXT("SPORE_BASIN_READY"));
   FPlatformMisc::RequestExit(false);
@@ -541,7 +552,7 @@ void ABasinHUD::DrawHUD(){
   DrawRect(FLinearColor(.015,.065,.068,.91),Screen.X*.06,Screen.Y*.045,Screen.X*.88,Screen.Y*.15);
   FString Message=Duel.won()?TEXT("Pip's whistle! Two notes here, one from the well. Tap Attack to follow."):
    Duel.lost()?TEXT("Cinderhorn got away. Tap Attack to retry."):
-   !Duel.awake?TEXT("Cinderhorn stole Pip's whistle. Tap Attack three times to spin."):
+   !Duel.awake?TEXT("Hold Attack to spin. Drag left to close the gap."):
    Duel.strike.echo?TEXT("Perfect dodge! Attack now for Echo Break."):
    Duel.strike.move==6?TEXT("Echo Break"):
    Duel.evadeNow()?TEXT("Dash now for Echo Break!"):
@@ -568,13 +579,13 @@ void ABasinHUD::DrawHUD(){
   DrawText(FString::Printf(TEXT("SPORE RUN   /   %s"),StageNames[Journey.stage]),FLinearColor::Yellow,30,Screen.Y*.43,nullptr,1.6f);
   const TCHAR* Line=Journey.failed?TEXT("Trail lost. Jump to retry."):
     Journey.stage==8?TEXT("The valley answers Pip. Jump to play again."):
-    Journey.arcade()&&Journey.stage!=3?TEXT("Collect gold. Jump barriers or break them with Attack."):
+    Journey.arcade()&&Journey.stage!=3?TEXT("Drag left or right for gold. Dash through barriers to recharge."):
     Journey.stage==2?TEXT("Choose your rescue. Pulse for the crew or dash to dive."):
     Journey.stage==3?TEXT("Ines is safe. Bring the harvest home before dusk."):
     Journey.stage==7?TEXT("Two guardians. Leap the wave, then pulse."):
     TEXT("Follow the lights. Find Pip at the dry well.");
   DrawText(Line,FLinearColor::White,30,Screen.Y*.54,nullptr,1.1f);
-  DrawText(TEXT("Space / E / tap bottom right to continue"),FLinearColor::White,30,Screen.Y*.64);
+  DrawText(TEXT("Tap to continue"),FLinearColor::White,30,Screen.Y*.64);
   if(SaveError)DrawText(TEXT("Checkpoint save failed"),FLinearColor::Red,30,Screen.Y*.7);
   return;
  }
@@ -596,7 +607,16 @@ void ABasinHUD::DrawHUD(){
  if(Run.act==Act::Lake){TitleShot(Hint);return;}
  DrawRect(FLinearColor(0,.03,.04,.85),0,0,Screen.X,75);
  DrawText(Hint,FLinearColor::White,20,14,nullptr,1.22f);
- DrawRect(FLinearColor(.1,.88,.68),20,55,160*Run.energy,6);
+ if(Journey.arcade()){
+  const float GapLeft=(Journey.row+1)*Journey.Gap-Journey.distance;
+  const float Offset=Journey.lane(Journey.row)-Run.pos.y;
+  const TCHAR* CueText=Journey.smashFlash>0?TEXT("SMASH   /   Dash ready"):
+   Journey.hurdle(Journey.row)?(GapLeft<(Journey.speed()+600)*.22f&&Journey.boostCooldown<=0?
+    TEXT("DASH NOW"):TEXT("Barrier   /   Jump or time your dash")):
+   Offset>84?TEXT("Gold   /   Right"):Offset< -84?TEXT("Gold   /   Left"):TEXT("Gold   /   On target");
+  FramedText(FString::Printf(TEXT("%s     %d/3 to heal"),CueText,Journey.streak%3),.21f,.064f,FLinearColor::Yellow);
+  DrawRect(FLinearColor(.1,.88,.68),20,55,160*(1-Journey.boostCooldown/1.25f),6);
+ }else DrawRect(FLinearColor(.1,.88,.68),20,55,160*Run.energy,6);
  auto G=Exploring?Village.next(Run.pos):Run.aim();
  float DX=G.x-Run.pos.x,DY=G.y-Run.pos.y;
  if(!Journey.arcade()&&!Run.battle()&&Run.act!=Act::Lake&&Run.act!=Act::Ending&&Run.act!=Act::Choice){
@@ -643,6 +663,7 @@ void ABasinHUD::UpdateWash(float Dt,float Axis,bool Tap,bool Leap,bool Dash,bool
  }
  const int Old=Duel.hp,OldHP=Duel.hearts,OldEcho=Duel.strike.echo,OldGuard=Duel.guard;
  const bool WasCue=Duel.cue();
+ Duel.holdCombo(Thumbs.owns(Spore::ThumbControls::Role::Hit));
  Duel.tick(Dt,Axis,Tap||Use,Leap,Dash);
  using Spore::Cue;
  if(Duel.hp!=Old)PlayDuelCue(this,Duel.strike.move==6?Cue::Break:Cue::Hit);
@@ -709,10 +730,19 @@ void ABasinHUD::DrawPad(bool Fighting){
     W*P.x-Width/2,H*P.y-Height/2,Width,Height);
   DrawText(Caption,Gold?FLinearColor::Black:FLinearColor::White,W*P.x-TW/2,H*P.y-TH/2,nullptr,Scale);
  };
- Button(Input::jump,TEXT("JUMP"));Button(Input::dash,TEXT("DASH"),Fighting&&Duel.evadeNow());
+ Button(Input::jump,TEXT("JUMP"),Thumbs.owns(Spore::ThumbControls::Role::Leap));
+ const bool Cooling=(Atlas.story.playing||Expedition.scene!=Spore::Whisperfall::Scene::None)?false:Fighting?Duel.dodge>0:Journey.arcade()?Journey.boostCooldown>0:
+  Journey.run.act!=Act::Choice&&(Journey.run.dash>0||Journey.run.energy<.5f);
+ Button(Input::dash,Cooling?TEXT("WAIT"):TEXT("DASH"),Fighting&&Duel.evadeNow());
  if(!Fighting&&!Journey.arcade())Button(Input::pulse,!Expedition.inside&&Journey.stage==1&&Village.near(Journey.run.pos)?Village.finished?TEXT("GEAR"):TEXT("TALK"):TEXT("PULSE"));
  Button(Input::attack,Expedition.boss.combo.echo&&Expedition.boss.active?TEXT("ECHO"):Fighting&&Duel.won()?TEXT("FOLLOW"):Fighting&&Duel.lost()?TEXT("RETRY"):Fighting&&Duel.strike.echo?TEXT("ECHO"):TEXT("ATTACK"),true);
- const auto P=Input::stick;
- DrawRect(FLinearColor(.01,.09,.08,.48),W*(P.x-P.w/2),H*(P.y-P.h/2),P.w*W,P.h*H);
- DrawRect(FLinearColor(.55,.99,.86,.86),W*(P.x+.055f*StickX)-H*.044f,H*(P.y-.11f*StickY-.044f),H*.088f,H*.088f);
+ using Role=Spore::ThumbControls::Role;
+ const bool Moving=Thumbs.owns(Role::Walk);
+ float CX=Moving?Thumbs.anchorX*W:Input::stick.x*W;
+ float CY=Moving?Thumbs.anchorY*H:Input::stick.y*H;
+ float R=H*.139f;
+ bool Linear=Fighting||Journey.arcade();
+ float Half=Linear?H*.053f:R;
+ DrawRect(FLinearColor(.01,.09,.08,.48),CX-R,CY-Half,2*R,2*Half);
+ DrawRect(FLinearColor(.55,.99,.86,.86),CX+R*StickX-H*.044f,CY-R*(Linear?0:StickY)-H*.044f,H*.088f,H*.088f);
 }

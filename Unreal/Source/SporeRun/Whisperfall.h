@@ -135,7 +135,7 @@ struct Whisperfall {
  }
  void locomotion(Run& r,float dt,Point move,bool jump,bool dash,bool glide,const Refuge& village,float pace=1.f){
   if(r.height<=0)airUsed=false;
-  if(boots&&jump&&!airUsed&&r.height>0){r.vz=594;airUsed=true;}
+  if(boots&&jump&&!airUsed&&r.height>0){r.vz=594;airUsed=true;jump=false;r.jumpBuffer=0;}
   if(choice==1)r.energy=std::min(1.f,r.energy+dt*.28f);
   village.explore(r,dt,move,jump,dash,glide,pace);
   if(inside){

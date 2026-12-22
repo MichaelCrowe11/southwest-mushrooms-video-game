@@ -3,6 +3,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "Campaign.h"
+#include "PhoneInput.h"
 #include "Refuge.h"
 #include "CopperWash.h"
 #include "GameFramework/SaveGame.h"
@@ -102,7 +103,7 @@ private:
  AStaticMeshActor *Hero=nullptr,*Pip=nullptr,*Target=nullptr,*Wave=nullptr,*Eye=nullptr;
  TArray<AStaticMeshActor*> Plates,Legs,Hands;
  FVector2D Screen{1280,720};
- bool Held[5]={};
+ Spore::ThumbControls Thumbs;
  float Yaw=0;
  AStaticMeshActor* Shape(const TCHAR* Type,FVector P,FVector Scale,FLinearColor Color,AStaticMeshActor* Parent=nullptr);
 };

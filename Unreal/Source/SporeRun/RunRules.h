@@ -12,7 +12,11 @@ struct Run {
  float height=0,vz=0,energy=1,time=0,dash=0,flash=0,phase=0;
  int rings=0,hp=3,hits=0,perfect=0,round=0;
  bool crew=false,touched=false,evaded=false,struck=false;
- float since=0;
+ float since=0,jumpBuffer=0;
+ void jumpInput(float dt,bool pressed){
+  jumpBuffer=pressed?.12f:std::max(0.f,jumpBuffer-dt);
+  if(height<=0&&jumpBuffer>0){vz=660;jumpBuffer=0;}
+ }
  static constexpr Point trail[]={{420,0},{760,-220},{1120,170},{1470,0}};
  static constexpr Point air[]={{2900,300},{3200,510},{3550,140},{3410,-300},{3020,-570},{2630,-260}};
  static constexpr Point lake{2000,0},boss{3000,0};
@@ -26,7 +30,7 @@ struct Run {
  }
  void begin(Act a){
   act=a;time=phase=since=0;touched=evaded=struck=false;round=hits=0;
-  height=vz=dash=0;
+  height=vz=dash=jumpBuffer=0;
   if(a==Act::Dive){rings=0;pos={2640,0};}
   if(battle()){pos={2640,0};hp=3;dir={1,0};}
  }
@@ -45,7 +49,7 @@ struct Run {
   if(act==Act::Choice||act==Act::Ending)return;
   float mag=std::hypot(stick.x,stick.y);
   if(mag>.1f)dir={stick.x/mag,stick.y/mag};
-  if(jump&&height<=0)vz=660;
+  jumpInput(dt,jump);
   if(burst&&energy>=.5f&&dash<=0){dash=.17f;energy-=.5f;}
   energy=std::min(1.f,energy+dt*.29f);
   vz-=dt*1550;

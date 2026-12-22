@@ -12,6 +12,12 @@ struct CopperWash {
  int hp=10, hearts=3, phase=0, guard=0, dodge=0, jump=0, hurt=0, impact=0, counters=0;
  float x=280, z=0, mark=0, clock=0;
  bool timed=false;
+ int earlyLeap=0,earlyDash=0;
+ bool chainHeld=false;
+ void holdCombo(bool held){
+  // Extend just one grounded combo. A dodge or Echo needs a fresh press.
+  chainHeld=held&&!strike.echo;
+ }
  bool awake=false, blocked=false, tap=false, leap=false, burst=false;
  bool won()const{return hp==0;}
  bool lost()const{return hearts==0;}
@@ -20,12 +26,20 @@ struct CopperWash {
  bool evadeNow()const{return phase>=142&&phase<157&&std::abs(mark-x)<126&&dodge==0;}
  bool armored()const{return hp<=5&&phase<127;}
  void frame(float axis){
-  bool hit=strike.tick(tap,jump>4||leap,burst&&dodge==0);
+  if(leap)earlyLeap=8;
+  if(burst)earlyDash=8;
+  leap=burst=false;
+  const bool launch=earlyLeap&&jump==0;
+  const bool roll=earlyDash&&dodge==0;
+  const bool follow=chainHeld&&!strike.echo&&strike.queued==0&&
+   (strike.move==1||strike.move==2)&&strike.age>=Strike::length[strike.move]-3;
+  bool hit=strike.tick(tap||follow,jump>4||launch,roll);
   tap=false;
   if(strike.stop)return;
-  if(leap&&jump==0)jump=46;
-  if(burst&&dodge==0){timed=evadeNow();dodge=52;}
-  leap=burst=false;
+  if(launch){jump=46;earlyLeap=0;}
+  if(roll){timed=evadeNow();dodge=52;earlyDash=0;}
+  if(earlyLeap)--earlyLeap;
+  if(earlyDash)--earlyDash;
   if(jump>0)--jump;
   z=132.f*std::sin(jump*3.14159265f/46);
   if(dodge>0)--dodge;

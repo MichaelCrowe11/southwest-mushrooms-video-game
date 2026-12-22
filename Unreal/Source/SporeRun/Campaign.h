@@ -10,7 +10,8 @@ struct Campaign {
  float clock=0;
  bool queuedTap=false,queuedDash=false;
  int stage=0, endings=0, row=0, harvest=0;
- float distance=0;
+ float distance=0,boostCooldown=0,smashFlash=0;
+ int streak=0;
  bool waiting=true, failed=false;
  static constexpr int Rows=18;
  static constexpr float Gap=725;
@@ -26,7 +27,7 @@ struct Campaign {
  void load(int index,int paths){
   strike=Strike{};clock=0;queuedTap=queuedDash=false;
   stage=std::clamp(index,0,8);endings=paths&3;
-  row=harvest=0;distance=0;waiting=true;failed=false;run=Run{};
+  row=harvest=streak=0;distance=boostCooldown=smashFlash=0;waiting=true;failed=false;run=Run{};
   if(stage==2){run.pos=Run::lake;run.begin(Act::Choice);}
   if(stage==7){run.crew=true;run.begin(Act::Gate);}
  }
@@ -38,6 +39,12 @@ struct Campaign {
    }
    return;
   }
+  if(arcade()){
+   boostCooldown=std::max(0.f,boostCooldown-dt);
+   smashFlash=std::max(0.f,smashFlash-dt);
+   dash=dash&&boostCooldown<=0;
+   if(dash){run.dash=.22f;boostCooldown=1.25f;}
+  }
   queuedTap|=attack;queuedDash|=dash&&(arcade()||run.energy>=.5f);
   clock+=dt*60;
   bool landed=false;
@@ -46,21 +53,29 @@ struct Campaign {
    landed|=strike.tick(queuedTap,run.height>24||jump||run.vz>100,queuedDash);
    queuedTap=queuedDash=false;
   }
-  if(strike.stop>0)return;
+  if(strike.stop>0){if(jump)run.jumpBuffer=.12f;return;}
   const int m=strike.move;
   if(m==5&&strike.age<=Strike::contact[m]){run.vz=-1500;jump=glide=false;}
   if(arcade()){
    run.time+=dt;
-   if(jump&&run.height==0)run.vz=660;
+   run.jumpInput(dt,jump);
    run.vz-=1550*dt;
    run.height=std::max(0.f,run.height+run.vz*dt);
    if(run.height==0)run.vz=0;
    run.pos.y=std::clamp(run.pos.y+std::clamp(stick.y,-1.f,1.f)*620*dt,-250.f,250.f);
-   distance+=speed()*dt;
+   const float boost=std::min(dt,run.dash);
+   float before=distance;
+   distance+=speed()*dt+boost*600;
+   run.dash-=boost;
    if(distance>=(row+1)*Gap){
     if(hurdle(row)){
-     if(m&&strike.age>=Strike::contact[m]-3&&strike.age<=Strike::contact[m]+6)strike.impact();
-     else if(run.height<56)--run.hp;
+     const bool breakThrough=boost>0&&before+boost*(speed()+600)>=(row+1)*Gap;
+     const bool hit=m&&strike.age>=Strike::contact[m]-3&&strike.age<=Strike::contact[m]+6;
+     if(hit||breakThrough){
+      if(hit)strike.impact();
+      ++streak;smashFlash=.48f;boostCooldown=0;
+      if(streak%3==0&&run.hp<3)++run.hp;
+     }else if(run.height<56){--run.hp;streak=0;}
     }
     else if(std::abs(run.pos.y-lane(row))<84)++harvest;
     ++row;
