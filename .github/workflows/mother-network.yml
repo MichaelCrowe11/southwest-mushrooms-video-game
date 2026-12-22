@@ -46,9 +46,9 @@ jobs:
         run: node --test
 
   wait-for-unreal:
-    name: Wait for Mother Network run 50908093917
+    name: Wait for Mother Network run 50978053718
     needs: [apple, sporecloud]
-    if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[mother-verify-50908093917]')
+    if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[mother-verify-50978053718]')
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     permissions:
@@ -64,29 +64,3 @@ jobs:
         run: |
           set -euo pipefail
           python3 -u Unreal/ci/wait_for_mother.py
-  request-internal:
-    name: Request internal signing once for run 50908093917
-    # Start only with an operator available for the short restore window.
-    if: contains(github.event.head_commit.message, '[mother-internal-50908093917]')
-    needs: wait-for-unreal
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    permissions:
-      contents: write
-    steps:
-      - name: Create one Codemagic trigger without moving any branch or replacing an existing tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          repo="repos/$GITHUB_REPOSITORY"
-          tag=spore-run-mother-internal-50908093917
-          test "$(gh api "$repo/git/ref/heads/spore-run-unreal-59-mother-network" --jq .object.sha)" = "$GITHUB_SHA"
-          if found=$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
-            test "$found" = "$GITHUB_SHA"
-            echo "Already requested. Do not submit twice."
-            exit 0
-          fi
-          gh api -X POST "$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --jq .ref
-          test "$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
-          echo "Signing requested. Confirm Codemagic and Apple separately." >> "$GITHUB_STEP_SUMMARY"
