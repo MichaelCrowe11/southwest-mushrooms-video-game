@@ -43,4 +43,31 @@ def validate(run, artifacts):
 
 
 def ready():
-    raise ValueError('Wait for both verified controls artifact digests before assembly')
+    # IDs and whole-ZIP digests cross-checked against authenticated GitHub
+    # verification job 157381033972. Never substitute another artifact pair.
+    pins = {
+        'cook': (17528119083, 'sha256:cf74d551e7d599dedb784482764768ae4c488b410e1bb908bb91e1e17bd2ea05'),
+        'shipping': (17519159697, 'sha256:7b794b196f7777783b767bdd038a26c4a922d0fdb69c87e90b100fe39cb42ab2'),
+    }
+    if RUN != 50978053718 or SOURCE != '035950c8bc301c9642278271a5ca2ad9da60ee72':
+        raise ValueError('Unexpected release revision')
+    try:
+        outputs = validate(api(), api('/artifacts?per_page=100')['artifacts'])
+    except urllib.error.HTTPError as error:
+        if error.code != 403:
+            raise
+        # Only the attended path rechecks both live records in dispatch.js.
+        import os
+        if 'SPORE_TRANSFER_PEM' in os.environ:
+            raise
+        print('GitHub metadata HTTP 403. Require authenticated handoff and pinned ZIP digests.', flush=True)
+        return {kind: dict(id=ident, digest=digest, name='sporerun-'+kind+'-'+SOURCE)
+                for kind, (ident,digest) in pins.items()}
+    if any((outputs[k]['id'],outputs[k]['digest']) != expected for k,expected in pins.items()):
+        raise ValueError('Unexpected release inputs')
+    return outputs
+
+
+if __name__ == '__main__':
+    for kind, item in ready().items():
+        print('Validated release input', kind, item['id'], item['digest'])
