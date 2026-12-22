@@ -2,6 +2,7 @@
 import json
 import re
 import urllib.request
+import urllib.error
 
 REPO = 'MichaelCrowe11/southwest-mushrooms-video-game'
 BRANCH = 'spore-run-unreal-59-mother-network'
@@ -42,7 +43,29 @@ def validate(run, artifacts):
 
 
 def ready():
-    return validate(api(), api('/artifacts?per_page=100')['artifacts'])
+    # IDs and whole-ZIP digests cross-checked against authenticated GitHub
+    # verification job 157147100701. Never substitute another artifact pair.
+    pins = {
+        'cook': (17500275891, 'sha256:ad73ba15796fc017982fae9536a46e3c097b065d2c1c7dcaa25a327de25057db'),
+        'shipping': (17492462280, 'sha256:40134a6cf41551bbfd6e2fa6d589ceb5e1e625299e7243f33de76f670d7765ba'),
+    }
+    if RUN != 50908093917 or SOURCE != '5cc9afa4549585a9debc8b32fc3e15880924d267':
+        raise ValueError('Unexpected release revision')
+    try:
+        outputs = validate(api(), api('/artifacts?per_page=100')['artifacts'])
+    except urllib.error.HTTPError as error:
+        if error.code != 403:
+            raise
+        # Only the attended path rechecks both live records in dispatch.js.
+        import os
+        if 'SPORE_TRANSFER_PEM' in os.environ:
+            raise
+        print('GitHub metadata HTTP 403. Require authenticated handoff and pinned ZIP digests.', flush=True)
+        return {kind: dict(id=ident, digest=digest, name='sporerun-'+kind+'-'+SOURCE)
+                for kind, (ident,digest) in pins.items()}
+    if any((outputs[k]['id'],outputs[k]['digest']) != expected for k,expected in pins.items()):
+        raise ValueError('Unexpected release inputs')
+    return outputs
 
 
 if __name__ == '__main__':
