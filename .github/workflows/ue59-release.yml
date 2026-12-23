@@ -25,7 +25,7 @@ jobs:
       - name: Verify the same Mother Network game sources and transfer recipient
         run: |
           set -euo pipefail
-          source_commit=5f5db354a720d6025fd4b65a6a34e0959aaa03b0
+          source_commit=fde050654b179239c7ff545cbb6fc875073213f3
           git cat-file -e "$source_commit^{commit}" || git fetch --depth=1 origin "$source_commit"
           git diff --exit-code "$source_commit" HEAD -- Unreal/Source Unreal/Content Unreal/Build Unreal/Config Unreal/SporeRun.uproject
           openssl x509 -in Unreal/ci/transfer.crt -noout -checkend 43200 -fingerprint -sha256
