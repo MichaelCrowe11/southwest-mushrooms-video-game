@@ -218,7 +218,7 @@ workflows:
           echo "Read-only preflight; no engine downloaded, signing, package, or upload."
 
   spore-run-unreal-59-assemble:
-    name: Mother Network 50978053718 to Spore Run Internal
+    name: Mother Network controls 14 to Spore Run Internal
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
@@ -229,31 +229,18 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.crowelogic.sporerun
     scripts:
-      - name: Restore both matched release products
+      - name: Check Apple uploads and export the verified controls archive
         script: |
           set -euo pipefail
-          source_sha=035950c8bc301c9642278271a5ca2ad9da60ee72
-          git cat-file -e "$source_sha^{commit}" || git fetch --depth=1 origin "$source_sha"
           set +x
-          python3 -u Unreal/ci/restore_release.py
-      - name: Build the matching Unreal packaging tools and sign the archive
-        script: |
-          set -euo pipefail
-          unset SPORE_TRANSFER_PEM SPORE_ACTIONS_READ_TOKEN COOK_ZIP_URL SHIPPING_ZIP_URL
-          export UE_ROOT="$(mktemp -d)/ue59"
-          git init -q "$UE_ROOT"
-          (
-            cd "$UE_ROOT"
-            git remote add origin https://github.com/UnrealEngine/UnrealEngine.git
-            git fetch --depth=1 --no-tags origin refs/tags/5.9.0-release
-            test "$(git rev-parse 'FETCH_HEAD^{commit}')" = 3eff67728f3af055923319b71972e86b39cc77bd
-            git checkout --quiet --detach FETCH_HEAD
-            bash Setup.sh --force --no-cache --exclude=Win32 --exclude=Win64 --exclude=WinArm64 \
-              --exclude=Linux --exclude=LinuxArm64 --exclude=Android --exclude=TVOS --exclude=VisionOS
-            bash Engine/Build/BatchFiles/BuildUBT.sh
-            bash Engine/Build/BatchFiles/RunUBT.sh -SkipUBTBuild UnrealPak Mac Development -NoDebugInfo -MaxParallelActions=3 -WaitMutex
-          )
-          bash Unreal/ci/cloud-mac.sh prepared
+          git cat-file -e '4ba90c938ad4a9b077b675fb9f247787bed688bd^{commit}' || git fetch --depth=1 origin 4ba90c938ad4a9b077b675fb9f247787bed688bd
+          py="$(dirname "$(command -v app-store-connect)")/python3"
+          if [[ ! -x "$py" ]] || ! "$py" -c 'import jwt,cryptography,codemagic' 2>/dev/null; then
+            py="$HOME/.local/share/uv/tools/codemagic-cli-tools/bin/python"
+          fi
+          "$py" -c "from Unreal.ci.internal_release import check_app, check_uploads; check_app(); check_uploads('14')"
+          python3 -u Unreal/ci/export_controls.py
+          bash Unreal/ci/verify_controls.sh
       - name: Upload the signed device IPA and assign its exact build to Spore Run Internal
         script: |
           set -euo pipefail

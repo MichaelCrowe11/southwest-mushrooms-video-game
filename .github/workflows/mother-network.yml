@@ -64,3 +64,26 @@ jobs:
         run: |
           set -euo pipefail
           python3 -u Unreal/ci/wait_for_mother.py
+
+  controls-archive-check:
+    if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[controls-export]')
+    runs-on: macos-26
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact archive provenance and signing scripts without Apple credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash -n Unreal/ci/verify_controls.sh
+          ruby -ryaml -e 'YAML.load_file("codemagic.yaml")'
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/51199852915 --jq '.head_sha + ":" + .conclusion')" = '4ba90c938ad4a9b077b675fb9f247787bed688bd:success'
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17608652993 --jq '.workflow_run.id')" = '51199852915'
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17608652993/zip > "$RUNNER_TEMP/controls.zip"
+          python3 Unreal/ci/export_controls.py --verify-zip "$RUNNER_TEMP/controls.zip"
