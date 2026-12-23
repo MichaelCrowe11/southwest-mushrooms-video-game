@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "InputCoreTypes.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "Campaign.h"
@@ -92,11 +93,15 @@ private:
  Spore::CopperWash Duel;
  bool Prologue=true;
  void StartWash();
+ void TouchDown(ETouchIndex::Type Index,FVector Location);
+ float OpeningTime=0;
+ bool Opening=true;
  void UpdateWash(float Dt,float Axis,bool Tap,bool Leap,bool Dash,bool Use);
  void DrawPad(bool Fighting);
  AStaticMeshActor *Horn=nullptr,*Warning=nullptr,*CounterRing=nullptr;
  float StickX=0, StickY=0;
  TArray<AStaticMeshActor*> Trail;
+ TArray<AStaticMeshActor*> LaneMarks;
  bool SaveError=false;
  void SaveProgress();
  ACameraActor* Lens=nullptr;

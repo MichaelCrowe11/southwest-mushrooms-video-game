@@ -12,6 +12,13 @@ struct Campaign {
  int stage=0, endings=0, row=0, harvest=0;
  float distance=0,boostCooldown=0,smashFlash=0;
  int streak=0;
+ // Keep moving to the tapped lane after release. Analog input takes over immediately.
+ int targetLane=0;
+ bool steering=false;
+ void steer(int index){targetLane=std::clamp(index,-1,1);steering=true;}
+ static float markerX(int index,float travel){
+  return index*300.f-300.f-std::fmod(travel,300.f);
+ }
  bool waiting=true, failed=false;
  static constexpr int Rows=18;
  static constexpr float Gap=725;
@@ -27,6 +34,7 @@ struct Campaign {
  void load(int index,int paths){
   strike=Strike{};clock=0;queuedTap=queuedDash=false;
   stage=std::clamp(index,0,8);endings=paths&3;
+  steering=false;targetLane=0;
   row=harvest=streak=0;distance=boostCooldown=smashFlash=0;waiting=true;failed=false;run=Run{};
   if(stage==2){run.pos=Run::lake;run.begin(Act::Choice);}
   if(stage==7){run.crew=true;run.begin(Act::Gate);}
@@ -62,7 +70,11 @@ struct Campaign {
    run.vz-=1550*dt;
    run.height=std::max(0.f,run.height+run.vz*dt);
    if(run.height==0)run.vz=0;
-   run.pos.y=std::clamp(run.pos.y+std::clamp(stick.y,-1.f,1.f)*620*dt,-250.f,250.f);
+   if(std::abs(stick.y)>.15f)steering=false;
+   if(steering){
+    const float step=1100.f*dt;
+    run.pos.y+=std::clamp(210.f*targetLane-run.pos.y,-step,step);
+   }else run.pos.y=std::clamp(run.pos.y+std::clamp(stick.y,-1.f,1.f)*620*dt,-250.f,250.f);
    const float boost=std::min(dt,run.dash);
    float before=distance;
    distance+=speed()*dt+boost*600;
