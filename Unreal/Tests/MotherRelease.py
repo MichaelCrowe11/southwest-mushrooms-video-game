@@ -29,6 +29,21 @@ class Delivery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 source.validate(run,bad)
 
+    def test_pinned_pair(self):
+        outputs = {
+            'cook': dict(id=17638068277, digest='sha256:a175558cc7f4ed3ef4ee80f49c56774c2bbfef1e24079d3c54fd1a08d93131ff'),
+            'shipping': dict(id=17629094842, digest='sha256:b849d56811eb01565796109e48463b3d5916ae2226767940c3dec9d979f9ca51'),
+        }
+        with patch.object(source,'api',return_value={'artifacts':[]}), patch.object(source,'validate',return_value=outputs):
+            self.assertEqual(source.ready(), outputs)
+            for name in outputs:
+                with patch.dict(outputs[name], digest='sha256:'+'0'*64):
+                    with self.assertRaises(ValueError):
+                        source.ready()
+                with patch.dict(outputs[name], id=1):
+                    with self.assertRaises(ValueError):
+                        source.ready()
+
     def test_ipa(self):
         with TemporaryDirectory() as d:
             path = Path(d)/'game.ipa'

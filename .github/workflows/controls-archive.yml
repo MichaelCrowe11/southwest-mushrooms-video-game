@@ -6,11 +6,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: controls-archive-50978053718
+  group: controls-archive-51240133002
   cancel-in-progress: false
 jobs:
   archive:
-    if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[controls-archive]') && github.run_attempt == 1
+    if: github.repository == 'MichaelCrowe11/southwest-mushrooms-video-game' && contains(github.event.head_commit.message, '[controls-archive-51240133002]') && github.run_attempt == 1
     runs-on: macos-26
     timeout-minutes: 65
     steps:
@@ -20,7 +20,7 @@ jobs:
       - name: Verify the same Mother Network game sources and transfer recipient
         run: |
           set -euo pipefail
-          source_commit=5f5db354a720d6025fd4b65a6a34e0959aaa03b0
+          source_commit=fde050654b179239c7ff545cbb6fc875073213f3
           git cat-file -e "$source_commit^{commit}" || git fetch --depth=1 origin "$source_commit"
           git diff --exit-code "$source_commit" HEAD -- Unreal/Source Unreal/Content Unreal/Build Unreal/Config Unreal/SporeRun.uproject
           openssl x509 -in Unreal/ci/transfer.crt -noout -checkend 43200 -fingerprint -sha256
@@ -35,7 +35,16 @@ jobs:
         run: |
           set -eu
           umask 077
-          git fetch --depth=1 origin 035950c8bc301c9642278271a5ca2ad9da60ee72
+          git fetch --depth=1 origin 1af76b4fcede5b259071da2326ca8576882e78c7
+          git diff --exit-code 1af76b4fcede5b259071da2326ca8576882e78c7 HEAD -- Unreal/ci/transfer.crt
+          python3 - <<'PY'
+          import datetime
+          from Unreal.ci.mother_run import RUN, SOURCE
+          if (RUN, SOURCE) != (51240133002, '1af76b4fcede5b259071da2326ca8576882e78c7'):
+              raise SystemExit('Wrong pair for build 15')
+          if datetime.datetime.now(datetime.timezone.utc).timestamp() >= 1798605012:
+              raise SystemExit('Release inputs expire within an hour or have expired. Do not dispatch.')
+          PY
           cd Unreal/ci
           python3 - <<'PY'
           from release_pair import recipient, run, Path
@@ -94,16 +103,16 @@ jobs:
           cfg.write_text(with_camera_description(cfg.read_text()))
           args=command(temp/'ue59/Engine',root/'SporeRun.uproject',out,'Shipping',True)
           args=[a for a in args if a not in ('-build','-cook')]
-          args+=['-skipcook','-skipbuildeditor','-skipbuildclient','-xcodebuildoptions=CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CURRENT_PROJECT_VERSION=14 UE_IOS_BUILD_VERSION=14 MARKETING_VERSION=1.0.0']
+          args+=['-skipcook','-skipbuildeditor','-skipbuildclient','-xcodebuildoptions=CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CURRENT_PROJECT_VERSION=15 UE_IOS_BUILD_VERSION=15 MARKETING_VERSION=1.0.0']
           subprocess.run(args,check=True)
           archive,=out.rglob('*.xcarchive')
           app,=(archive/'Products/Applications').glob('*.app')
           info=plistlib.loads((app/'Info.plist').read_bytes())
-          if (info.get('CFBundleIdentifier'),info.get('CFBundleVersion'),info.get('CFBundleShortVersionString'),info.get('DTPlatformName'),info.get('NSCameraUsageDescription'))!=(BUNDLE,'14',VERSION,'iphoneos',CAMERA):raise ValueError('Archive metadata mismatch')
+          if (info.get('CFBundleIdentifier'),info.get('CFBundleVersion'),info.get('CFBundleShortVersionString'),info.get('DTPlatformName'),info.get('NSCameraUsageDescription'))!=(BUNDLE,'15',VERSION,'iphoneos',CAMERA):raise ValueError('Archive metadata mismatch')
           if not any(app.rglob('*.pak')):raise ValueError('Missing game data')
           subprocess.run(['xcrun','lipo',str(app/info['CFBundleExecutable']),'-verify_arch','arm64'],check=True)
           archive.rename(temp/'SporeRun.xcarchive')
-          print('Verified unsigned device archive 1.0.0 (14)')
+          print('Verified unsigned device archive 1.0.0 (15)')
           PY
           export COPYFILE_DISABLE=1
           tar -C "$RUNNER_TEMP" -czf - SporeRun.xcarchive | "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -binary -aes-256-cbc -stream -outform DER -out "$RUNNER_TEMP/archive.cms" ci/transfer.crt

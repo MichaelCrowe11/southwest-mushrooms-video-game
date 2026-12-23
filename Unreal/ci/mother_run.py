@@ -6,8 +6,8 @@ import urllib.error
 
 REPO = 'MichaelCrowe11/southwest-mushrooms-video-game'
 BRANCH = 'spore-run-unreal-59-mother-network'
-SOURCE = '035950c8bc301c9642278271a5ca2ad9da60ee72'
-RUN = 50978053718
+SOURCE = '1af76b4fcede5b259071da2326ca8576882e78c7'
+RUN = 51240133002
 WORKFLOW = 461166815
 REPO_ID = 1155993490
 API = 'https://api.github.com/repos/' + REPO + '/actions/runs/' + str(RUN)
@@ -44,12 +44,12 @@ def validate(run, artifacts):
 
 def ready():
     # IDs and whole-ZIP digests cross-checked against authenticated GitHub
-    # verification job 157381033972. Never substitute another artifact pair.
+    # shipping and cook logs for run 51240133002. Never substitute another artifact pair.
     pins = {
-        'cook': (17528119083, 'sha256:cf74d551e7d599dedb784482764768ae4c488b410e1bb908bb91e1e17bd2ea05'),
-        'shipping': (17519159697, 'sha256:7b794b196f7777783b767bdd038a26c4a922d0fdb69c87e90b100fe39cb42ab2'),
+        'cook': (17638068277, 'sha256:a175558cc7f4ed3ef4ee80f49c56774c2bbfef1e24079d3c54fd1a08d93131ff'),
+        'shipping': (17629094842, 'sha256:b849d56811eb01565796109e48463b3d5916ae2226767940c3dec9d979f9ca51'),
     }
-    if RUN != 50978053718 or SOURCE != '035950c8bc301c9642278271a5ca2ad9da60ee72':
+    if RUN != 51240133002 or SOURCE != '1af76b4fcede5b259071da2326ca8576882e78c7':
         raise ValueError('Unexpected release revision')
     try:
         outputs = validate(api(), api('/artifacts?per_page=100')['artifacts'])

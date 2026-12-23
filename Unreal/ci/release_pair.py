@@ -31,7 +31,7 @@ def open_envelope(ssl, private, der, message):
                           '-inkey', private, data=sealed))
     if body['recipient'] != hashlib.sha256(der).hexdigest() or not time.time() < body['expires'] <= time.time()+900:
         raise ValueError('Expired or mismatched release transfer')
-    if body.get('run') != 50978053718 or body.get('source') != '035950c8bc301c9642278271a5ca2ad9da60ee72':
+    if body.get('run') != 51240133002 or body.get('source') != '1af76b4fcede5b259071da2326ca8576882e78c7':
         raise ValueError('Wrong build in transfer')
     return body
 
