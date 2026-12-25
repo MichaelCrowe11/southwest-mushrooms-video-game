@@ -35,7 +35,7 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           xcrun --sdk iphoneos --find metal
           df -h "$RUNNER_TEMP"
-      - name: Restore verified encrypted build inputs
+      - name: Restore verified encrypted build inputs (credential format check)
         env:
           SPORE_TRANSFER_PEM: ${{ secrets.SPORE_TRANSFER_PEM }}
           SPORE_ACTIONS_READ_TOKEN: ${{ github.token }}

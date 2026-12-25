@@ -18,7 +18,7 @@ def api(path=''):
     headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'SporeRun-Internal'}
     token = os.environ.get('SPORE_ACTIONS_READ_TOKEN')
     if token:
-        if not re.fullmatch(r'[A-Za-z0-9_]+',token):
+        if not re.fullmatch(r'[A-Za-z0-9_.-]+',token):
             raise ValueError('Invalid GitHub artifact reader configuration')
         headers['Authorization'] = 'Bearer ' + token
     request = urllib.request.Request(API + path, headers=headers)

@@ -64,7 +64,7 @@ def restore(product, directory, key, artifact):
         config = 'url = "'+link+'"\n'
         if link == direct_url(artifact):
             token = os.environ['SPORE_ACTIONS_READ_TOKEN']
-            if not token.isascii() or not all(c.isalnum() or c == '_' for c in token):
+            if not token.isascii() or not all(c.isalnum() or c in '_.-' for c in token):
                 raise ValueError('Invalid artifact reader configuration')
             config += 'header = "Authorization: Bearer '+token+'"\n'
         response = subprocess.run(['/usr/bin/curl','-q','--config','-','--proto','=https','--proto-redir','=https',
@@ -140,5 +140,16 @@ if __name__=='__main__':
         main()
     except urllib.error.HTTPError as e:
         sys.exit('Release download failed with HTTP '+str(e.code))
+    except ValueError as e:
+        # Only these static diagnostic messages are safe for public job logs.
+        known = {'Invalid GitHub artifact reader configuration', 'Invalid artifact reader configuration',
+                 'Expected a successful Mother Network run from the official repository',
+                 'Missing or duplicate shipping output', 'Missing or duplicate cook output',
+                 'Unusable shipping output', 'Unusable cook output', 'Unexpected release inputs',
+                 'Unexpected release revision', 'Incorrect GitHub artifact digest',
+                 'Unexpected release archive contents', 'Unexpected source commit',
+                 'Incomplete archive', 'Missing or ambiguous Shipping executable',
+                 'Shipping executable must target physical iOS'}
+        sys.exit('Private release input check failed: '+(str(e) if str(e) in known else 'ValueError')+'. No archive submitted.')
     except Exception as e:
         sys.exit('Private release input check failed ('+type(e).__name__+'). No archive submitted.')
