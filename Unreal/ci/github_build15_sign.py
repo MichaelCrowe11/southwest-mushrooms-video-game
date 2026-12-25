@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import plistlib
 import secrets
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -100,17 +101,32 @@ def run(*args, **kwargs):
     subprocess.run([str(arg) for arg in args],check=True,**kwargs)
 
 
-def main():
+def security_step(label, *args):
+    # Static label and allowlisted failure category; do not log secret arguments.
+    print('Signing preflight:', label, flush=True)
+    result = subprocess.run(['security',*map(str,args)],capture_output=True)
+    if result.returncode:
+        err = result.stderr.decode(errors='replace').lower()
+        category = next((x for x in ('mac verification failed','unknown format','user interaction is not allowed',
+            'the specified keychain could not be found','the specified item could not be found',
+            'certificate is not trusted','unable to import') if x in err),'security command rejected')
+        print('Signing preflight failed:', label, category, 'exit',result.returncode,flush=True)
+        raise ValueError('Security command failed')
+    return result.stdout
+
+
+def main(preflight=False):
     os.umask(0o077)
     temp=Path(os.environ['RUNNER_TEMP'])
-    archive=temp/'SporeRun.xcarchive'
-    app,=(archive/'Products/Applications').glob('*.app')
-    info=plistlib.loads((app/'Info.plist').read_bytes())
-    if (info.get('CFBundleIdentifier'),info.get('CFBundleVersion'),info.get('CFBundleShortVersionString'),info.get('DTPlatformName'),info.get('NSCameraUsageDescription')) != (BUNDLE,BUILD,ios_release.VERSION,'iphoneos',ios_release.CAMERA):
-        raise ValueError('Incorrect archive metadata')
-    if not any(app.rglob('*.pak')):
-        raise ValueError('Missing cooked game data')
-    run('xcrun','lipo',app/info['CFBundleExecutable'],'-verify_arch','arm64')
+    if not preflight:
+        archive=temp/'SporeRun.xcarchive'
+        app,=(archive/'Products/Applications').glob('*.app')
+        info=plistlib.loads((app/'Info.plist').read_bytes())
+        if (info.get('CFBundleIdentifier'),info.get('CFBundleVersion'),info.get('CFBundleShortVersionString'),info.get('DTPlatformName'),info.get('NSCameraUsageDescription')) != (BUNDLE,BUILD,ios_release.VERSION,'iphoneos',ios_release.CAMERA):
+            raise ValueError('Incorrect archive metadata')
+        if not any(app.rglob('*.pak')):
+            raise ValueError('Missing cooked game data')
+        run('xcrun','lipo',app/info['CFBundleExecutable'],'-verify_arch','arm64')
 
     with tempfile.TemporaryDirectory(dir=temp) as tmp:
         root=Path(tmp)
@@ -130,19 +146,26 @@ def main():
         keychain=root/'signing.keychain-db'
         profile_dest=Path.home()/'Library/Developer/Xcode/UserData/Provisioning Profiles'/(PROFILE+'.mobileprovision')
         profile_created=False
+        original_keychains=shlex.split(subprocess.check_output(['security','list-keychains','-d','user'],text=True))
         try:
             no_duplicate(key)
+            print('Signing preflight: inspect App Store profile',flush=True)
             check_profile(profile)
+            print('Verified exact profile and certificate',flush=True)
             keychain_pw=secrets.token_hex(24)
-            run('security','create-keychain','-p',keychain_pw,keychain,capture_output=True)
-            run('security','set-keychain-settings','-lut','7200',keychain,capture_output=True)
-            run('security','unlock-keychain','-p',keychain_pw,keychain,capture_output=True)
-            run('security','list-keychains','-d','user','-s',keychain,capture_output=True)
-            run('security','import',p12,'-k',keychain,'-P',password,'-T','/usr/bin/codesign','-T','/usr/bin/security',capture_output=True)
-            run('security','set-key-partition-list','-S','apple-tool:,apple:','-s','-k',keychain_pw,keychain,capture_output=True)
-            identities=subprocess.check_output(['security','find-identity','-v','-p','codesigning',str(keychain)],text=True)
+            security_step('create isolated keychain','create-keychain','-p',keychain_pw,keychain)
+            security_step('set keychain lifetime','set-keychain-settings','-lut','7200',keychain)
+            security_step('unlock isolated keychain','unlock-keychain','-p',keychain_pw,keychain)
+            security_step('set isolated search list','list-keychains','-d','user','-s',keychain,*original_keychains)
+            security_step('import distribution PKCS12','import',p12,'-k',keychain,'-P',password,'-T','/usr/bin/codesign','-T','/usr/bin/security')
+            security_step('authorize Apple signing tools','set-key-partition-list','-S','apple-tool:,apple:','-s','-k',keychain_pw,keychain)
+            identities=security_step('verify signing identity','find-identity','-v','-p','codesigning',keychain).decode()
             if FINGERPRINT not in identities:
                 raise ValueError('Signing identity not available')
+            print('Verified dedicated distribution signing identity',flush=True)
+            if preflight:
+                print('Signing credentials preflight succeeded; no archive or upload attempted',flush=True)
+                return
             profile_dest.parent.mkdir(parents=True,exist_ok=True)
             with profile_dest.open('xb') as f:
                 f.write(profile.read_bytes())
@@ -174,11 +197,14 @@ def main():
             key.unlink(missing_ok=True)
             if profile_created:
                 profile_dest.unlink(missing_ok=True)
+            subprocess.run(['security','list-keychains','-d','user','-s',*original_keychains],capture_output=True)
             subprocess.run(['security','delete-keychain',str(keychain)],capture_output=True)
 
 
 if __name__=='__main__':
     try:
-        main()
+        if sys.argv[1:] not in ([],['--preflight']):
+            raise ValueError('Unknown arguments')
+        main(preflight=sys.argv[1:]==['--preflight'])
     except Exception as error:
         sys.exit('Build 15 signing/upload halted: '+type(error).__name__)
