@@ -1,4 +1,5 @@
 name: Spore Run UE 5.9 iOS cook and shipping
+# Build 15 secure transfer refresh for GitHub-hosted signing.
 on:
   push:
     branches: [spore-run-unreal-59-basin-art, spore-run-unreal-59-whisperfall, spore-run-unreal-59-mother-network]
