@@ -1,0 +1,184 @@
+"""One-time manual signing and upload of the verified Spore Run Build 15 archive."""
+import base64
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from Tools import ios_release
+
+BUILD = '15'
+TEAM = '6QLMV9UCPP'
+PROFILE = '9e5c2af6-3580-4487-8819-0bff709ab945'
+FINGERPRINT = '850B17CD839C5325907542A4440837286F72DE4C'
+ISSUER = 'b99206e7-dc6a-452f-b39c-8cfb978c6160'
+KEY_ID = 'KQ29WDPYBA'
+APP = '6847863852'
+API = 'https://api.appstoreconnect.apple.com'
+BUNDLE = ios_release.BUNDLE
+
+
+def b64url(value):
+    return base64.urlsafe_b64encode(value).rstrip(b'=')
+
+
+def ecdsa_raw(der):
+    # ES256 signs two positive DER integers. JWT requires fixed-width r || s.
+    if len(der) < 8 or der[0] != 0x30 or der[1] != len(der)-2:
+        raise ValueError('Invalid ECDSA sequence')
+    i = 2
+    result = []
+    for _ in range(2):
+        if der[i] != 2:
+            raise ValueError('Invalid ECDSA integer')
+        n = der[i+1]
+        value = int.from_bytes(der[i+2:i+2+n], 'big', signed=True)
+        if not 0 < value < 2**256:
+            raise ValueError('Invalid ECDSA value')
+        result.append(value.to_bytes(32, 'big'))
+        i += n+2
+    if i != len(der):
+        raise ValueError('Unexpected ECDSA bytes')
+    return b''.join(result)
+
+
+def jwt(key):
+    now = int(time.time())
+    header = dict(alg='ES256', kid=KEY_ID, typ='JWT')
+    body = dict(iss=ISSUER, iat=now, exp=now+600, aud='appstoreconnect-v1')
+    signing_input = b'.'.join(b64url(json.dumps(v,separators=(',',':')).encode()) for v in (header,body))
+    sig = subprocess.check_output(['openssl','dgst','-sha256','-sign',str(key)], input=signing_input)
+    return (signing_input+b'.'+b64url(ecdsa_raw(sig))).decode()
+
+
+def api(key, path):
+    url = API+path if path.startswith('/') else path
+    parsed = urlsplit(url)
+    if parsed.scheme != 'https' or parsed.netloc != 'api.appstoreconnect.apple.com':
+        raise ValueError('Unexpected Apple API URL')
+    request = urllib.request.Request(url, headers={'Authorization': 'Bearer '+jwt(key)})
+    with urllib.request.urlopen(request,timeout=60) as res:
+        return json.load(res)
+
+
+def no_duplicate(key):
+    app = api(key, '/v1/apps/'+APP)['data']
+    if app['id'] != APP or app['attributes']['bundleId'] != BUNDLE:
+        raise ValueError('Unexpected Apple app')
+    path = '/v1/apps/'+APP+'/buildUploads?limit=200'
+    while path:
+        page = api(key,path)
+        if any(x['attributes'].get('cfBundleVersion')==BUILD for x in page['data']):
+            raise ValueError('Build 15 already uploaded; do not duplicate')
+        path = page.get('links',{}).get('next')
+    print('Confirmed no existing Build 15 upload',flush=True)
+
+
+def decode_profile(path):
+    return plistlib.loads(subprocess.check_output(['security','cms','-D','-i',str(path)],stderr=subprocess.DEVNULL))
+
+
+def check_profile(path):
+    profile = decode_profile(path)
+    if ios_release.profile_identity(profile, datetime.now(timezone.utc).replace(tzinfo=None)) != (TEAM,PROFILE):
+        raise ValueError('Incorrect iOS provisioning profile')
+    if {hashlib.sha1(c).hexdigest().upper() for c in profile.get('DeveloperCertificates',[])} != {FINGERPRINT}:
+        raise ValueError('Provisioning certificate mismatch')
+
+
+def run(*args, **kwargs):
+    subprocess.run([str(arg) for arg in args],check=True,**kwargs)
+
+
+def main():
+    os.umask(0o077)
+    temp=Path(os.environ['RUNNER_TEMP'])
+    archive=temp/'SporeRun.xcarchive'
+    app,=(archive/'Products/Applications').glob('*.app')
+    info=plistlib.loads((app/'Info.plist').read_bytes())
+    if (info.get('CFBundleIdentifier'),info.get('CFBundleVersion'),info.get('CFBundleShortVersionString'),info.get('DTPlatformName'),info.get('NSCameraUsageDescription')) != (BUNDLE,BUILD,ios_release.VERSION,'iphoneos',ios_release.CAMERA):
+        raise ValueError('Incorrect archive metadata')
+    if not any(app.rglob('*.pak')):
+        raise ValueError('Missing cooked game data')
+    run('xcrun','lipo',app/info['CFBundleExecutable'],'-verify_arch','arm64')
+
+    with tempfile.TemporaryDirectory(dir=temp) as tmp:
+        root=Path(tmp)
+        p12=root/'dist.p12'
+        p12.write_bytes(base64.b64decode(os.environ.pop('SPORE_DIST_P12_B64'),validate=True))
+        password=os.environ.pop('SPORE_DIST_P12_PASSWORD').rstrip('\r\n')
+        profile=root/'profile.mobileprovision'
+        profile.write_bytes(base64.b64decode(os.environ.pop('SPORE_PROFILE_B64'),validate=True))
+        api_key_dir=Path.home()/'.appstoreconnect/private_keys'
+        api_key_dir.mkdir(parents=True,exist_ok=True)
+        api_key_dir.chmod(0o700)
+        key=api_key_dir/('AuthKey_'+KEY_ID+'.p8')
+        # Exclusive write avoids replacement of an existing credential.
+        with key.open('x') as f:
+            f.write(os.environ.pop('SPORE_ASC_P8'))
+        key.chmod(0o600)
+        keychain=root/'signing.keychain-db'
+        profile_dest=Path.home()/'Library/Developer/Xcode/UserData/Provisioning Profiles'/(PROFILE+'.mobileprovision')
+        profile_created=False
+        try:
+            no_duplicate(key)
+            check_profile(profile)
+            keychain_pw=secrets.token_hex(24)
+            run('security','create-keychain','-p',keychain_pw,keychain,capture_output=True)
+            run('security','set-keychain-settings','-lut','7200',keychain,capture_output=True)
+            run('security','unlock-keychain','-p',keychain_pw,keychain,capture_output=True)
+            run('security','list-keychains','-d','user','-s',keychain,capture_output=True)
+            run('security','import',p12,'-k',keychain,'-P',password,'-T','/usr/bin/codesign','-T','/usr/bin/security',capture_output=True)
+            run('security','set-key-partition-list','-S','apple-tool:,apple:','-s','-k',keychain_pw,keychain,capture_output=True)
+            identities=subprocess.check_output(['security','find-identity','-v','-p','codesigning',str(keychain)],text=True)
+            if FINGERPRINT not in identities:
+                raise ValueError('Signing identity not available')
+            profile_dest.parent.mkdir(parents=True,exist_ok=True)
+            with profile_dest.open('xb') as f:
+                f.write(profile.read_bytes())
+            profile_created=True
+            options=root/'ExportOptions.plist'
+            options.write_bytes(plistlib.dumps(dict(method='app-store-connect',destination='export',
+                teamID=TEAM,signingStyle='manual',signingCertificate=FINGERPRINT,
+                provisioningProfiles={BUNDLE:PROFILE},manageAppVersionAndBuildNumber=False,uploadSymbols=False)))
+            dest=root/'export'
+            run('xcodebuild','-exportArchive','-archivePath',archive,'-exportPath',dest,'-exportOptionsPlist',options)
+            ipa,=dest.rglob('*.ipa')
+            if ios_release.verify(dest)!=ipa:
+                raise ValueError('Missing verified IPA')
+            ios_release.verify_release(ipa,BUILD)
+            extracted=root/'verified-ipa'
+            extracted.mkdir()
+            run('ditto','-x','-k',ipa,extracted)
+            signed,=(extracted/'Payload').glob('*.app')
+            check_profile(signed/'embedded.mobileprovision')
+            run('codesign','--verify','--deep','--strict',signed)
+            run('xcrun','lipo',signed/info['CFBundleExecutable'],'-verify_arch','arm64')
+            # Do not upload to GitHub, external testers, or App Store review.
+            opts=['--type','ios','-f',ipa,'--apiKey',KEY_ID,'--apiIssuer',ISSUER]
+            run('xcrun','altool','--validate-app',*opts)
+            no_duplicate(key)
+            run('xcrun','altool','--upload-app',*opts)
+            print('Build 15 upload accepted; verify internal TestFlight processing separately',flush=True)
+        finally:
+            key.unlink(missing_ok=True)
+            if profile_created:
+                profile_dest.unlink(missing_ok=True)
+            subprocess.run(['security','delete-keychain',str(keychain)],capture_output=True)
+
+
+if __name__=='__main__':
+    try:
+        main()
+    except Exception as error:
+        sys.exit('Build 15 signing/upload halted: '+type(error).__name__)

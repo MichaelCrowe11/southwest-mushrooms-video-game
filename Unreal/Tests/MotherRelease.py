@@ -31,8 +31,8 @@ class Delivery(unittest.TestCase):
 
     def test_pinned_pair(self):
         outputs = {
-            'cook': dict(id=17638068277, digest='sha256:a175558cc7f4ed3ef4ee80f49c56774c2bbfef1e24079d3c54fd1a08d93131ff'),
-            'shipping': dict(id=17629094842, digest='sha256:b849d56811eb01565796109e48463b3d5916ae2226767940c3dec9d979f9ca51'),
+            'cook': dict(id=17828056842, digest='sha256:9bb761969fedcdbaa55727785b9d97f89f4dd4a33218d5d26b47bc27e1bec4ea'),
+            'shipping': dict(id=17825537633, digest='sha256:67e1085a2448f937c4a85270f3e20c14238488609595f9f67cf881a56bfb5c6f'),
         }
         with patch.object(source,'api',return_value={'artifacts':[]}), patch.object(source,'validate',return_value=outputs):
             self.assertEqual(source.ready(), outputs)

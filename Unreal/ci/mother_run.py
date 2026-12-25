@@ -1,21 +1,27 @@
 """Public provenance for the one Mother Network build eligible for internal testing."""
 import json
+import os
 import re
 import urllib.request
 import urllib.error
 
 REPO = 'MichaelCrowe11/southwest-mushrooms-video-game'
 BRANCH = 'spore-run-unreal-59-mother-network'
-SOURCE = '1af76b4fcede5b259071da2326ca8576882e78c7'
-RUN = 51240133002
+SOURCE = '1c69f5ced82e2948897903d4a1e43c06633246c8'
+RUN = 51715350830
 WORKFLOW = 461166815
 REPO_ID = 1155993490
 API = 'https://api.github.com/repos/' + REPO + '/actions/runs/' + str(RUN)
 
 
 def api(path=''):
-    request = urllib.request.Request(API + path, headers={'Accept': 'application/vnd.github+json',
-                                                          'User-Agent': 'SporeRun-Internal'})
+    headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'SporeRun-Internal'}
+    token = os.environ.get('SPORE_ACTIONS_READ_TOKEN')
+    if token:
+        if not re.fullmatch(r'[A-Za-z0-9_]+',token):
+            raise ValueError('Invalid GitHub artifact reader configuration')
+        headers['Authorization'] = 'Bearer ' + token
+    request = urllib.request.Request(API + path, headers=headers)
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response)
 
@@ -44,12 +50,12 @@ def validate(run, artifacts):
 
 def ready():
     # IDs and whole-ZIP digests cross-checked against authenticated GitHub
-    # shipping and cook logs for run 51240133002. Never substitute another artifact pair.
+    # shipping and cook logs for run 51715350830. Never substitute another artifact pair.
     pins = {
-        'cook': (17638068277, 'sha256:a175558cc7f4ed3ef4ee80f49c56774c2bbfef1e24079d3c54fd1a08d93131ff'),
-        'shipping': (17629094842, 'sha256:b849d56811eb01565796109e48463b3d5916ae2226767940c3dec9d979f9ca51'),
+        'cook': (17828056842, 'sha256:9bb761969fedcdbaa55727785b9d97f89f4dd4a33218d5d26b47bc27e1bec4ea'),
+        'shipping': (17825537633, 'sha256:67e1085a2448f937c4a85270f3e20c14238488609595f9f67cf881a56bfb5c6f'),
     }
-    if RUN != 51240133002 or SOURCE != '1af76b4fcede5b259071da2326ca8576882e78c7':
+    if RUN != 51715350830 or SOURCE != '1c69f5ced82e2948897903d4a1e43c06633246c8':
         raise ValueError('Unexpected release revision')
     try:
         outputs = validate(api(), api('/artifacts?per_page=100')['artifacts'])
