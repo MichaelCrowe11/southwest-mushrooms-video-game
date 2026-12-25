@@ -72,17 +72,44 @@ def api(key, path):
         return json.load(res)
 
 
+VALIDATION_RESERVATION = 'ad699f15-01e7-4291-80b2-44b2f17198b6'
+VALIDATION_DESCRIPTION = '2591b9c2-4b4a-45d4-bf14-37ec19c7b27c'
+
+
 def no_duplicate(key):
     app = api(key, '/v1/apps/'+APP)['data']
     if app['id'] != APP or app['attributes']['bundleId'] != BUNDLE:
         raise ValueError('Unexpected Apple app')
+    # A successful validation-only altool run created this one known
+    # reservation and uploaded its asset-description XML, not an IPA.
+    # Never allow any other Build 15 reservation or any uploaded binary.
+    builds = api(key, '/v1/builds?filter[app]='+APP+'&filter[version]='+BUILD+'&limit=20')
+    if builds['data'] or builds.get('links',{}).get('next'):
+        raise ValueError('Build 15 already exists; do not upload')
     path = '/v1/apps/'+APP+'/buildUploads?limit=200'
+    matches = []
     while path:
         page = api(key,path)
-        if any(x['attributes'].get('cfBundleVersion')==BUILD for x in page['data']):
-            raise ValueError('Build 15 already uploaded; do not duplicate')
+        matches.extend(x for x in page['data'] if x['attributes'].get('cfBundleVersion')==BUILD)
         path = page.get('links',{}).get('next')
-    print('Confirmed no existing Build 15 upload',flush=True)
+    if matches:
+        if len(matches) != 1 or matches[0]['id'] != VALIDATION_RESERVATION:
+            raise ValueError('Unknown Build 15 upload reservation; do not upload')
+        a = matches[0]['attributes']
+        if (a.get('cfBundleShortVersionString'),a.get('platform'),a.get('state',{}).get('state'),a.get('uploadedDate')) != (ios_release.VERSION,'IOS','AWAITING_UPLOAD',None):
+            raise ValueError('Build 15 is not validation-only; do not upload')
+        files = api(key, '/v1/buildUploads/'+VALIDATION_RESERVATION+'/buildUploadFiles')
+        if files.get('links',{}).get('next') or len(files['data']) != 1:
+            raise ValueError('Unexpected files in validation reservation; do not upload')
+        file, = files['data']
+        fa = file['attributes']
+        fn = fa.get('fileName','')
+        if (file['id'] != VALIDATION_DESCRIPTION or not fn.startswith('asset-description-')
+                or not fn.endswith('.xml') or fa.get('assetDeliveryState',{}).get('state')!='COMPLETE'):
+            raise ValueError('Validation reservation may contain a binary; do not upload')
+        print('Confirmed validation-only XML reservation; no IPA uploaded',flush=True)
+    else:
+        print('Confirmed no existing Build 15 upload',flush=True)
 
 
 def decode_profile(path):
@@ -189,7 +216,10 @@ def main(preflight=False):
             run('xcrun','lipo',signed/info['CFBundleExecutable'],'-verify_arch','arm64')
             # Do not upload to GitHub, external testers, or App Store review.
             opts=['--type','ios','-f',ipa,'--apiKey',KEY_ID,'--apiIssuer',ISSUER]
-            run('xcrun','altool','--validate-app',*opts)
+            # The previous identical source/profile build already passed altool
+            # validation. A second --validate-app would reserve another upload.
+            # The upload command runs Apple's delivery checks; check both actual
+            # build records and reservation files immediately before it.
             no_duplicate(key)
             run('xcrun','altool','--upload-app',*opts)
             print('Build 15 upload accepted; verify internal TestFlight processing separately',flush=True)
